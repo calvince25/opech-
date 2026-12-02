@@ -103,7 +103,6 @@ export async function settleVerifiedOrder(
     .from('orders')
     .update({
       status: 'paid',
-      payment_date: transaction.paid_at || new Date().toISOString(),
       payment_provider: 'paystack',
       payment_channel: transaction.channel || null,
       payment_transaction_id: transaction.id ? String(transaction.id) : null,
