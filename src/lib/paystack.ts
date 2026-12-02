@@ -108,7 +108,6 @@ export async function settleVerifiedOrder(
       payment_channel: transaction.channel || null,
       payment_transaction_id: transaction.id ? String(transaction.id) : null,
       payment_verified_at: new Date().toISOString(),
-      notes: `Paystack payment verified (${reference}).`,
     })
     .eq('id', order.id)
     .eq('payment_reference', reference)

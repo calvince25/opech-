@@ -71,16 +71,14 @@ export async function POST(req: Request) {
     });
     const paystackData = await paystackResponse.json();
     if (!paystackResponse.ok || !paystackData.status || !paystackData.data?.authorization_url) {
-      await supabase.from('orders').update({ status: 'failed', notes: 'Paystack initialization failed.' }).eq('id', order.id).eq('status', 'pending');
+      await supabase.from('orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
       return NextResponse.json({ message: paystackData.message || 'Paystack could not initialize the payment.' }, { status: 502 });
     }
     return NextResponse.json({ authorization_url: paystackData.data.authorization_url, reference: paymentReference });
   } catch (error) {
     console.error('Paystack initialization error:', error);
     if (orderId) {
-      try {
-        await getAdminClient().from('orders').update({ status: 'failed', notes: 'Payment initialization error.' }).eq('id', orderId).eq('status', 'pending');
-      } catch {}
+      try { await getAdminClient().from('orders').update({ status: 'failed' }).eq('id', orderId).eq('status', 'pending'); } catch {}
     }
     return NextResponse.json({ message: 'Unable to start payment. Please try again.' }, { status: 500 });
   }
