@@ -11,19 +11,21 @@ function CallbackContent() {
   const [failed, setFailed] = useState(false);
 
   useEffect(() => {
-    const reference = searchParams.get('reference');
+    const reference = searchParams.get('reference') || window.localStorage.getItem('mels_pending_paystack_reference');
     if (!reference) {
       setFailed(true);
-      setMessage('We could not find a payment reference.');
+      setMessage('We could not find a payment reference. Please return to checkout and try again.');
       return;
     }
     fetch(`/api/payments/paystack/verify/${encodeURIComponent(reference)}`, { cache: 'no-store' })
       .then(async (response) => {
         const result = await response.json();
         if (!response.ok || !result.success) throw new Error(result.message || 'Payment verification failed.');
+        window.localStorage.removeItem('mels_pending_paystack_reference');
         router.replace(`/checkout?payment=success&order=${encodeURIComponent(result.order)}`);
       })
       .catch((error: Error) => {
+        window.localStorage.removeItem('mels_pending_paystack_reference');
         setFailed(true);
         setMessage(error.message || 'Payment could not be verified.');
       });

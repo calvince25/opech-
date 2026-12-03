@@ -71,6 +71,7 @@ export default function CheckoutPage() {
         throw new Error(paymentData.message || 'Unable to start Paystack payment.');
       }
 
+      window.localStorage.setItem('mels_pending_paystack_reference', paymentData.reference);
       window.location.assign(paymentData.authorization_url);
     } catch (err: any) {
       console.error('Checkout Error:', err);
