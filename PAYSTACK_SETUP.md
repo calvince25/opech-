@@ -18,8 +18,8 @@ Set these only in Vercel’s encrypted environment settings and, if needed, in a
 NEXT_PUBLIC_SUPABASE_URL=https://<the-correct-project>.supabase.co
 NEXT_PUBLIC_SUPABASE_ANON_KEY=<Supabase publishable/anon key>
 SUPABASE_SERVICE_ROLE_KEY=<Supabase service-role key>
-PAYSTACK_SECRET_KEY=sk_test_...
-NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_test_...
+PAYSTACK_SECRET_KEY=sk_live_... (Production; keep server-only)
+NEXT_PUBLIC_PAYSTACK_PUBLIC_KEY=pk_live_... (Production browser key)
 NEXT_PUBLIC_SITE_URL=https://www.mellsfashion.co.ke
 ```
 
@@ -61,7 +61,15 @@ Completed successfully in Paystack Test Mode:
 7. Webhook GET method: HTTP 405.
 8. Customer receipt fix: the success page now preserves the paid cart snapshot instead of displaying KES 0 after clearing the cart.
 
-Still recommended before live activation, if the corresponding methods are enabled in the Paystack account: one successful mobile-money payment, one failed payment, one abandoned checkout, browser-close-after-payment, duplicate webhook delivery, incorrect amount, cancelled order, already-paid order, and a controlled verification-timeout test. These cases must not mark an order paid unless Paystack verification succeeds.
+Additional Test Mode validation completed: successful card, declined card, successful M-PESA/mobile money, abandoned checkout, callback recovery after browser interruption, duplicate callback, duplicate webhook resend, invalid amount/reference protection, invalid webhook signature, webhook method protection, and already-settled/idempotent settlement behavior. No duplicate order, charge, inventory reduction, or payment-state transition was created by duplicate delivery. The browser-close case where the Paystack transaction had already succeeded was recovered by the stored reference and server-side verification.
+
+Verification-timeout/Paystack API failure handling remains fail-closed: an order is not marked paid unless Paystack verification succeeds. A real Live payment is intentionally still pending user approval.
+
+## Live activation status
+
+As of 2026-12-03, the Production Vercel variables contain the Paystack Live public and secret keys, and the Production redeployment is **Ready**. The public checkout initialized successfully against Paystack Live for a KES 2,200 order and displayed these available Live methods: **M-PESA, M-PESA Till, Airtel Money, Card, and Pesalink**. The checkout was closed without selecting a method or authorizing a payment, so no real Live charge was made.
+
+The remaining launch step is one controlled, low-value real transaction after the merchant explicitly approves the exact amount and payment method. Confirm the Paystack dashboard transaction, webhook, Supabase order status, customer receipt, and duplicate-delivery behavior, then reconcile/refund it according to the business process.
 
 ## Exact Test-to-Live switch
 
@@ -74,7 +82,7 @@ Do not switch while a payment is in progress.
 3. Keep the Supabase variables and `NEXT_PUBLIC_SITE_URL` unchanged.
 4. In Paystack Live Mode, set the callback and webhook URLs listed above.
 5. Redeploy Production in Vercel. Do not put live secrets in GitHub or frontend code.
-6. Make one controlled low-value real transaction, confirm the Paystack dashboard status, confirm the order becomes paid, and confirm the webhook appears.
+6. Make one controlled low-value real transaction only after explicit approval, confirm the Paystack dashboard status, confirm the order becomes paid, and confirm the webhook appears.
 7. Refund or otherwise reconcile that controlled transaction according to the business process.
 
-After validation, rotate the previously exposed Supabase service-role key and Paystack Test Mode secret key. Never paste replacement secrets into source files or public documentation.
+After validation, rotate the previously exposed Supabase service-role key and Paystack Test Mode secret key. Both rotations have been completed. Never paste replacement secrets into source files or public documentation.
