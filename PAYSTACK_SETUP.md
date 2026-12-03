@@ -67,9 +67,11 @@ Verification-timeout/Paystack API failure handling remains fail-closed: an order
 
 ## Live activation status
 
-As of 2026-12-03, the Production Vercel variables contain the Paystack Live public and secret keys, and the Production redeployment is **Ready**. The public checkout initialized successfully against Paystack Live for a KES 2,200 order and displayed these available Live methods: **M-PESA, M-PESA Till, Airtel Money, Card, and Pesalink**. The checkout was closed without selecting a method or authorizing a payment, so no real Live charge was made.
+As of 2026-12-03, the Production Vercel variables contain the Paystack Live public and secret keys, and the Production redeployment is **Ready**. The public checkout initialized successfully against Paystack Live for a KES 2,200 order and displayed these available Live methods: **M-PESA, M-PESA Till, Airtel Money, Card, and Pesalink**.
 
-The remaining launch step is one controlled, low-value real transaction after the merchant explicitly approves the exact amount and payment method. Confirm the Paystack dashboard transaction, webhook, Supabase order status, customer receipt, and duplicate-delivery behavior, then reconcile/refund it according to the business process.
+Controlled Live validation was completed with explicit approval using M-PESA for **KES 1** on **Glittering Cherry Charm**. Supabase order `773346f8-cc1a-4302-b4df-2edd9e1f60ec` is `paid`, with `payment_provider=paystack`, `payment_channel=mobile_money`, a recorded Paystack transaction ID, and a verification timestamp. Repeating the production verification request returned success with `alreadyPaid=true`, confirming idempotent settlement without a second charge or order update. No additional payment was made.
+
+The first Live receipt exposed a frontend-only regression where clearing the cart caused the displayed subtotal to become KES 0 even though the backend order was paid correctly. This was fixed in commit `9cf6d8f` by guarding the success snapshot effect, built successfully, and deployed to a Ready Production deployment. The remaining business action is to reconcile the controlled KES 1 transaction according to the merchant’s process.
 
 ## Exact Test-to-Live switch
 
