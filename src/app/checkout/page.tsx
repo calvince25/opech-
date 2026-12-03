@@ -15,6 +15,8 @@ export default function CheckoutPage() {
   const [loading, setLoading] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderId, setOrderId] = useState('');
+  const [successItems, setSuccessItems] = useState<typeof cartItems>([]);
+  const [successSubtotal, setSuccessSubtotal] = useState(0);
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -31,6 +33,8 @@ export default function CheckoutPage() {
     const payment = searchParams.get('payment');
     if (payment === 'success') {
       setOrderId(searchParams.get('order') || '');
+      setSuccessItems(cartItems);
+      setSuccessSubtotal(subtotal);
       setOrderSuccess(true);
       clearCart();
       router.replace('/checkout');
@@ -38,7 +42,7 @@ export default function CheckoutPage() {
       alert('Payment was not completed. Your order was not confirmed. Please try again.');
       router.replace('/checkout');
     }
-  }, [clearCart, router]);
+  }, [cartItems, clearCart, router, subtotal]);
 
   const setField = (key: keyof typeof form, val: string) =>
     setForm(prev => ({ ...prev, [key]: val }));
@@ -124,7 +128,7 @@ export default function CheckoutPage() {
 
           <div className="bg-white rounded-2xl p-6 border border-stone-100 text-left space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3">Order Summary</p>
-            {cartItems.map((item, i) => (
+            {successItems.map((item, i) => (
               <div key={i} className="flex justify-between text-sm">
                 <span className="text-stone-700">{item.name}</span>
                 <span className="font-bold text-stone-900">KES {item.price.toLocaleString()}</span>
@@ -132,7 +136,7 @@ export default function CheckoutPage() {
             ))}
             <div className="border-t border-stone-100 pt-3 mt-3 flex justify-between font-serif text-base">
               <span>Subtotal</span>
-              <span>KES {subtotal.toLocaleString()}</span>
+              <span>KES {successSubtotal.toLocaleString()}</span>
             </div>
             <p className="text-[10px] text-stone-400 italic text-center pt-1">
               Delivery fee to be confirmed at dispatch
