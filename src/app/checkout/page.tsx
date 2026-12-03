@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { useCart } from '@/providers/CartProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { Loader2, CheckCircle2, ShieldCheck, Truck, ChevronLeft, Package } from 'lucide-react';
@@ -17,6 +17,7 @@ export default function CheckoutPage() {
   const [orderId, setOrderId] = useState('');
   const [successItems, setSuccessItems] = useState<typeof cartItems>([]);
   const [successSubtotal, setSuccessSubtotal] = useState(0);
+  const processedPaymentRef = useRef(false);
   const [form, setForm] = useState({
     firstName: '',
     lastName: '',
@@ -32,6 +33,8 @@ export default function CheckoutPage() {
     const searchParams = new URLSearchParams(window.location.search);
     const payment = searchParams.get('payment');
     if (payment === 'success') {
+      if (processedPaymentRef.current) return;
+      processedPaymentRef.current = true;
       setOrderId(searchParams.get('order') || '');
       setSuccessItems(cartItems);
       setSuccessSubtotal(subtotal);
