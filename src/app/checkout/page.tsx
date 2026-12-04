@@ -6,6 +6,7 @@ import { useAuth } from '@/providers/AuthProvider';
 import { Loader2, CheckCircle2, ShieldCheck, Truck, ChevronLeft, Package } from 'lucide-react';
 import GoogleReviewCTA from '@/components/GoogleReviewCTA';
 import { useRouter } from 'next/navigation';
+import { supabase } from '@/lib/supabase';
 
 export default function CheckoutPage() {
   const { cartItems, clearCart } = useCart();
@@ -65,9 +66,13 @@ export default function CheckoutPage() {
     setLoading(true);
 
     try {
+      const { data: { session } } = await supabase.auth.getSession();
       const res = await fetch('/api/payments/paystack/initialize', {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
+        headers: {
+          'Content-Type': 'application/json',
+          ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+        },
         body: JSON.stringify({
           customer: form,
           items: Object.entries(quantities).map(([id, quantity]) => ({ id, quantity })),

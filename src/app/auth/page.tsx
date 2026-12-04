@@ -7,5 +7,12 @@ import { useRouter } from 'next/navigation';
 export default function AuthPage() {
   const router = useRouter();
 
-  return <Auth onSuccess={() => router.push('/')} />;
+  const handleSuccess = () => {
+    const redirect = typeof window !== 'undefined'
+      ? new URLSearchParams(window.location.search).get('redirect')
+      : null;
+    router.push(redirect || '/');
+  };
+
+  return <Auth onSuccess={handleSuccess} />;
 }

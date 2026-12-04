@@ -3,12 +3,14 @@
 import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { supabase } from '@/lib/supabase';
-import { Package, Star, ExternalLink, BookOpen, LogOut, User, ChevronRight, Clock } from 'lucide-react';
+import { Package, Star, ExternalLink, BookOpen, LogOut, User, ChevronRight, Clock, Heart, ShoppingBag } from 'lucide-react';
+import { useWishlist } from '@/providers/WishlistProvider';
+import { useCart } from '@/providers/CartProvider';
 
 interface Order {
   id: string;
   created_at: string;
-  total_amount: number;
+  amount: number;
   status: string;
   items: any[];
 }
@@ -18,6 +20,8 @@ export default function DashboardPage() {
   const [orders, setOrders] = useState<Order[]>([]);
   const [loading, setLoading] = useState(true);
   const [hasReviewed, setHasReviewed] = useState(false);
+  const { wishlistCount } = useWishlist();
+  const { cartItems, setIsCartOpen } = useCart();
 
   useEffect(() => {
     async function load() {
@@ -31,10 +35,9 @@ export default function DashboardPage() {
 
         const { data: orderData } = await supabase
           .from('orders')
-          .select('*')
-          .eq('user_id', session.user.id)
-          .order('created_at', { ascending: false })
-          .limit(5);
+          .select('id, created_at, amount, status, items')
+          .eq('customer_id', session.user.id)
+          .order('created_at', { ascending: false });
 
         if (orderData) setOrders(orderData);
       } catch (e) {
@@ -73,7 +76,8 @@ export default function DashboardPage() {
           <div>
             <span className="text-xs font-bold uppercase tracking-[0.3em] text-stone-400 mb-2 block">Welcome Back</span>
             <h1 className="text-4xl md:text-5xl font-serif text-stone-950">Hello, {firstName} 👋</h1>
-            <p className="text-stone-500 font-light mt-2">{user?.email}</p>
+          <p className="text-stone-500 font-light mt-2">{user?.email}</p>
+          <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-4">Member since {new Date(user?.created_at || Date.now()).getFullYear()}</p>
           </div>
           <button
             onClick={handleSignOut}
@@ -85,18 +89,26 @@ export default function DashboardPage() {
 
         {/* Stats Row */}
         <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-          {[
-            { label: 'Total Orders', value: orders.length, icon: Package },
-            { label: 'Active Orders', value: orders.filter(o => o.status === 'processing').length, icon: Clock },
-            { label: 'Loyalty Points', value: orders.reduce((s, o) => s + Math.floor((o.total_amount || 0) / 100), 0), icon: Star },
-            { label: 'Member Since', value: new Date(user?.created_at || Date.now()).getFullYear(), icon: User },
-          ].map(({ label, value, icon: Icon }) => (
-            <div key={label} className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm">
-              <Icon className="w-5 h-5 text-stone-400 mb-3" />
-              <p className="text-2xl font-serif text-stone-900">{value}</p>
-              <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">{label}</p>
-            </div>
-          ))}
+          <div className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm">
+            <Package className="w-5 h-5 text-stone-400 mb-3" />
+            <p className="text-2xl font-serif text-stone-900">{orders.length}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">Total Orders</p>
+          </div>
+          <div className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm">
+            <Clock className="w-5 h-5 text-stone-400 mb-3" />
+            <p className="text-2xl font-serif text-stone-900">{orders.filter(o => !['completed', 'delivered', 'failed', 'cancelled'].includes(o.status)).length}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">Active Orders</p>
+          </div>
+          <Link href="/wishlist" className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all">
+            <Heart className="w-5 h-5 text-stone-400 mb-3" />
+            <p className="text-2xl font-serif text-stone-900">{wishlistCount}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">My Wishlist</p>
+          </Link>
+          <button onClick={() => setIsCartOpen(true)} className="bg-white rounded-2xl p-6 border border-stone-100 shadow-sm hover:-translate-y-0.5 hover:shadow-md transition-all text-left">
+            <ShoppingBag className="w-5 h-5 text-stone-400 mb-3" />
+            <p className="text-2xl font-serif text-stone-900">{cartItems.length}</p>
+            <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mt-1">My Cart</p>
+          </button>
         </div>
 
         <div className="grid grid-cols-1 lg:grid-cols-3 gap-8">
@@ -129,7 +141,7 @@ export default function DashboardPage() {
                       <p className="text-xs text-stone-400 font-light mt-1">{new Date(order.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
                     </div>
                     <div className="text-right">
-                      <p className="text-sm font-bold text-stone-900">KSh {(order.total_amount || 0).toLocaleString()}</p>
+                      <p className="text-sm font-bold text-stone-900">KSh {(order.amount || 0).toLocaleString()}</p>
                       <span className={`text-[10px] font-bold uppercase tracking-widest px-2 py-1 rounded-full mt-1 inline-block ${
                         order.status === 'delivered' ? 'bg-green-50 text-green-700' :
                         order.status === 'processing' ? 'bg-yellow-50 text-yellow-700' :

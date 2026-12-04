@@ -5,6 +5,8 @@ import Image from 'next/image';
 import { Product } from '../types';
 import { useCart } from '@/providers/CartProvider';
 import Link from 'next/link';
+import { Heart } from 'lucide-react';
+import { useWishlist } from '@/providers/WishlistProvider';
 
 interface ProductCardProps {
   product: Product;
@@ -12,6 +14,7 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart, setIsCartOpen } = useCart();
+  const { isWishlisted, toggleWishlist } = useWishlist();
   const availableStock = product.stock_quantity == null ? null : Math.max(0, product.stock_quantity - (product.reserved_quantity || 0));
   const outOfStock = availableStock === 0;
 
@@ -32,6 +35,20 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           className="object-cover transition-transform duration-1000 ease-in-out group-hover:scale-110 sepia-[0.1]"
           loading="lazy"
         />
+
+        <button
+          type="button"
+          onClick={async (event) => {
+            event.preventDefault();
+            event.stopPropagation();
+            try { await toggleWishlist(product); }
+            catch (error) { console.error('Wishlist update failed:', error); }
+          }}
+          className={`absolute top-4 right-4 z-20 w-10 h-10 rounded-full flex items-center justify-center backdrop-blur-sm transition-all shadow-sm ${isWishlisted(product.id) ? 'bg-stone-900 text-white' : 'bg-white/85 text-stone-700 hover:bg-white'}`}
+          aria-label={isWishlisted(product.id) ? `Remove ${product.name} from wishlist` : `Save ${product.name} to wishlist`}
+        >
+          <Heart className="w-4 h-4" fill={isWishlisted(product.id) ? 'currentColor' : 'none'} />
+        </button>
         
         {/* Hover overlay with Add To Cart */}
         <div className="absolute inset-0 bg-[#2C2A26]/0 group-hover:bg-[#2C2A26]/10 transition-colors duration-500 flex items-center justify-center">

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { Inter, Playfair_Display } from "next/font/google";
 import "./globals.css";
 import { AuthProvider } from "@/providers/AuthProvider";
+import { WishlistProvider } from "@/providers/WishlistProvider";
 import { CartProvider } from "@/providers/CartProvider";
 import MainLayout from "@/components/MainLayout";
 import Analytics from "@/components/Analytics";
@@ -102,11 +103,13 @@ export default function RootLayout({
       <body className="antialiased font-sans">
         <Analytics />
         <AuthProvider>
-          <CartProvider>
-            <MainLayout>
-              {children}
-            </MainLayout>
-          </CartProvider>
+          <WishlistProvider>
+            <CartProvider>
+              <MainLayout>
+                {children}
+              </MainLayout>
+            </CartProvider>
+          </WishlistProvider>
         </AuthProvider>
       </body>
     </html>

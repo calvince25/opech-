@@ -9,6 +9,12 @@ export async function POST(req: Request) {
   try {
     const body = await req.json();
     const { customer, items } = body;
+    let authenticatedCustomerId: string | null = null;
+    const authorization = req.headers.get('authorization');
+    if (authorization?.startsWith('Bearer ')) {
+      const { data: { user: authenticatedUser } } = await supabase.auth.getUser(authorization.slice(7));
+      authenticatedCustomerId = authenticatedUser?.id || null;
+    }
     if (!customer?.email || !customer?.firstName || !customer?.lastName || !customer?.phone || !customer?.address || !customer?.city) {
       return NextResponse.json({ message: 'Please complete all required customer and delivery details.' }, { status: 400 });
     }
@@ -43,7 +49,7 @@ export async function POST(req: Request) {
     const paymentReference = createPaymentReference();
 
     const { data: order, error: orderError } = await supabase.from('orders').insert({
-      customer_id: null, phone_number: String(customer.phone).trim(), amount: amountKes, items: verifiedItems, status: 'pending', payment_provider: 'paystack', payment_reference: paymentReference,
+      customer_id: authenticatedCustomerId, phone_number: String(customer.phone).trim(), amount: amountKes, items: verifiedItems, status: 'pending', payment_provider: 'paystack', payment_reference: paymentReference,
       shipping_address: {
         name: `${customer.firstName} ${customer.lastName}`.trim(),
         email: String(customer.email).trim().toLowerCase(),
