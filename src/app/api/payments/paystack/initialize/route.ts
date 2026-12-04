@@ -44,7 +44,13 @@ export async function POST(req: Request) {
 
     const { data: order, error: orderError } = await supabase.from('orders').insert({
       customer_id: null, phone_number: String(customer.phone).trim(), amount: amountKes, items: verifiedItems, status: 'pending', payment_provider: 'paystack', payment_reference: paymentReference,
-      shipping_address: { name: `${customer.firstName} ${customer.lastName}`.trim(), email: String(customer.email).trim().toLowerCase(), address: String(customer.address).trim(), city: String(customer.city).trim() },
+      shipping_address: {
+        name: `${customer.firstName} ${customer.lastName}`.trim(),
+        email: String(customer.email).trim().toLowerCase(),
+        phone: String(customer.phone).trim(),
+        address: String(customer.address).trim(),
+        city: String(customer.city).trim(),
+      },
     }).select('id').single();
     if (orderError || !order) throw orderError || new Error('Unable to create order.');
     orderId = order.id;

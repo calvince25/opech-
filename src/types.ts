@@ -99,7 +99,14 @@ export interface Order {
   phone_number: string;
   amount: number;
   items: any[];
-  shipping_address?: any;
+  shipping_address?: {
+    name?: string;
+    email?: string;
+    phone?: string;
+    address?: string;
+    city?: string;
+    [key: string]: unknown;
+  } | null;
   status: 'pending' | 'paid' | 'failed' | 'completed';
   mpesa_receipt_number?: string;
   checkout_request_id?: string;

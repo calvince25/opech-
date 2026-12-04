@@ -14,6 +14,7 @@ export default function Admin() {
   const [messages, setMessages] = useState<ContactMessage[]>([]);
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
+  const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [uploadLoading, setUploadLoading] = useState(false);
@@ -578,6 +579,7 @@ export default function Admin() {
                       <th className="px-6 py-4">Order ID</th>
                       <th className="px-6 py-4">Customer</th>
                       <th className="px-6 py-4">Product</th>
+                      <th className="px-6 py-4">Delivery Phone Number</th>
                       <th className="px-6 py-4">Amount</th>
                       <th className="px-6 py-4">Status</th>
                       <th className="px-6 py-4"></th>
@@ -586,51 +588,75 @@ export default function Admin() {
                   <tbody className="divide-y divide-stone-100">
                     {orders.length === 0 ? (
                       <tr>
-                        <td colSpan={6} className="px-6 py-8 text-center text-stone-500">No orders yet.</td>
+                        <td colSpan={7} className="px-6 py-8 text-center text-stone-500">No orders yet.</td>
                       </tr>
-                    ) : orders.map((order) => (
-                      <tr key={order.id} className="hover:bg-stone-50 transition-colors">
-                        <td className="px-6 py-4 font-medium break-words max-w-[120px]">{order.id.slice(0, 8)}...</td>
-                        <td className="px-6 py-4">{String(order.shipping_address?.name || 'Customer').trim().split(/\s+/)[0] || 'Customer'}</td>
-                        <td className="px-6 py-4 max-w-[200px] truncate">{order.items?.map((i: any) => i.name).join(', ')}</td>
-                        <td className="px-6 py-4">KES {Number(order.amount).toLocaleString()}</td>
-                        <td className="px-6 py-4">
-                          <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
-                            order.status === 'paid' ? 'bg-green-100 text-green-700' :
-                            order.status === 'completed' ? 'bg-blue-100 text-blue-700' :
-                            order.status === 'pending' ? 'bg-amber-100 text-amber-700' :
-                            'bg-red-100 text-red-700'
-                          }`}>
-                            {order.status}
-                          </span>
-                        </td>
-                        <td className="px-6 py-4 text-right">
-                          <div className="flex items-center justify-end gap-2">
-                            {order.status !== 'completed' && (
-                              <button 
-                                onClick={() => handleUpdateOrderStatus(order.id, 'completed')} 
-                                disabled={actionLoading === order.id}
-                                className="text-xs px-2 py-1 bg-stone-100 font-bold hover:bg-stone-200 text-stone-600 rounded whitespace-nowrap disabled:opacity-50"
-                              >
-                                {actionLoading === order.id ? <Loader2 className="w-3 h-3 animate-spin inline mr-1" /> : <Check className="w-3 h-3 inline mr-1" />}
-                                Mark Complete
-                              </button>
-                            )}
-                            <button 
-                              onClick={() => handleDeleteOrder(order.id)}
-                              disabled={actionLoading === order.id}
-                              className="text-red-400 hover:text-red-600 disabled:opacity-50"
-                              title="Delete Order"
-                            >
-                              {actionLoading === order.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
-                            </button>
-                            <button className="text-stone-400 hover:text-stone-600">
-                              <MoreVertical className="w-4 h-4" />
-                            </button>
-                          </div>
-                        </td>
-                      </tr>
-                    ))}
+                    ) : orders.map((order) => {
+                      const shipping = order.shipping_address && typeof order.shipping_address === 'object' ? order.shipping_address : {};
+                      const customerName = String(shipping.name || 'Customer').trim().split(/\s+/)[0] || 'Customer';
+                      const deliveryPhone = String(shipping.phone || '').trim();
+                      const isExpanded = expandedOrderId === order.id;
+                      return (
+                        <React.Fragment key={order.id}>
+                          <tr
+                            onClick={() => setExpandedOrderId(isExpanded ? null : order.id)}
+                            className="hover:bg-stone-50 transition-colors cursor-pointer"
+                            aria-expanded={isExpanded}
+                          >
+                            <td className="px-6 py-4 font-medium break-words max-w-[120px]">{order.id.slice(0, 8)}...</td>
+                            <td className="px-6 py-4">{customerName}</td>
+                            <td className="px-6 py-4 max-w-[200px] truncate">{order.items?.map((i: any) => i.name).join(', ')}</td>
+                            <td className="px-6 py-4">{deliveryPhone || <span className="text-stone-400 italic">Not recorded</span>}</td>
+                            <td className="px-6 py-4">KES {Number(order.amount).toLocaleString()}</td>
+                            <td className="px-6 py-4">
+                              <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                                order.status === 'paid' ? 'bg-green-100 text-green-700' :
+                                order.status === 'completed' ? 'bg-blue-100 text-blue-700' :
+                                order.status === 'pending' ? 'bg-amber-100 text-amber-700' :
+                                'bg-red-100 text-red-700'
+                              }`}>
+                                {order.status}
+                              </span>
+                            </td>
+                            <td className="px-6 py-4 text-right">
+                              <div className="flex items-center justify-end gap-2">
+                                {order.status !== 'completed' && (
+                                  <button
+                                    onClick={(event) => { event.stopPropagation(); handleUpdateOrderStatus(order.id, 'completed'); }}
+                                    disabled={actionLoading === order.id}
+                                    className="text-xs px-2 py-1 bg-stone-100 font-bold hover:bg-stone-200 text-stone-600 rounded whitespace-nowrap disabled:opacity-50"
+                                  >
+                                    {actionLoading === order.id ? <Loader2 className="w-3 h-3 animate-spin inline mr-1" /> : <Check className="w-3 h-3 inline mr-1" />}
+                                    Mark Complete
+                                  </button>
+                                )}
+                                <button
+                                  onClick={(event) => { event.stopPropagation(); handleDeleteOrder(order.id); }}
+                                  disabled={actionLoading === order.id}
+                                  className="text-red-400 hover:text-red-600 disabled:opacity-50"
+                                  title="Delete Order"
+                                >
+                                  {actionLoading === order.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                                </button>
+                                <MoreVertical className="w-4 h-4 text-stone-400" />
+                              </div>
+                            </td>
+                          </tr>
+                          {isExpanded && (
+                            <tr className="bg-stone-50/70">
+                              <td colSpan={7} className="px-6 py-5">
+                                <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-3 text-sm">
+                                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Full Name</span><p className="text-stone-800">{shipping.name || 'Not recorded'}</p></div>
+                                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Delivery Phone Number</span><p className="text-stone-800">{deliveryPhone || 'Not recorded on this order'}</p></div>
+                                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Email</span><p className="text-stone-800 break-all">{shipping.email || 'Not recorded'}</p></div>
+                                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">City</span><p className="text-stone-800">{shipping.city || 'Not recorded'}</p></div>
+                                  <div className="md:col-span-2"><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Delivery Address</span><p className="text-stone-800">{shipping.address || 'Not recorded'}</p></div>
+                                </div>
+                              </td>
+                            </tr>
+                          )}
+                        </React.Fragment>
+                      );
+                    })}
                   </tbody>
                 </table>
               </div>
