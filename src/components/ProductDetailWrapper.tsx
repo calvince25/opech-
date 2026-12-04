@@ -173,7 +173,7 @@ export default function ProductDetailWrapper({ product, relatedProducts }: Props
         {relatedProducts.length > 0 && (
           <div className="mb-32">
             <h2 className="text-3xl font-serif text-stone-900 mb-12">Pairs Well With</h2>
-            <div className="grid grid-cols-1 md:grid-cols-4 gap-8">
+            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 md:gap-6">
               {relatedProducts.map(p => (
                 <ProductCard key={p.id} product={p} />
               ))}

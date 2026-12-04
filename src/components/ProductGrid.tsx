@@ -51,7 +51,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({ initialCategory = 'All' }) =>
 
   return (
     <section id="products" className="py-32 px-6 md:px-12 bg-[#F5F2EB]">
-      <div className="max-w-[1800px] mx-auto">
+      <div className="max-w-[1400px] mx-auto">
         
         {/* Header Area */}
         <div className="flex flex-col items-center text-center mb-24 space-y-8">
@@ -81,7 +81,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({ initialCategory = 'All' }) =>
             <Loader2 className="w-8 h-8 animate-spin text-stone-900" />
           </div>
         ) : (
-          <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 gap-x-8 gap-y-20">
+          <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-x-5 md:gap-x-6 gap-y-12 md:gap-y-14">
             {filteredProducts.map(product => (
               <ProductCard key={product.id} product={product} />
             ))}

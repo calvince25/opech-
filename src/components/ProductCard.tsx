@@ -25,8 +25,8 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   };
 
   return (
-    <div onClick={handleCardClick} className="group flex flex-col gap-6 cursor-pointer no-underline">
-      <div className="relative w-full aspect-[4/5] overflow-hidden bg-[#EBE7DE]">
+    <div onClick={handleCardClick} className="group flex flex-col gap-4 cursor-pointer no-underline">
+      <div className="relative w-full aspect-square overflow-hidden bg-[#EBE7DE]">
         <Image 
           src={product.image_url} 
           alt={`${product.name} - Handcrafted Leather Handbag in Nairobi`} 
