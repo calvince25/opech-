@@ -16,6 +16,8 @@ export interface Product {
   image_url: string;
   gallery?: string[];
   features: string[];
+  stock_quantity?: number | null;
+  reserved_quantity?: number;
   created_at?: string;
 }
 

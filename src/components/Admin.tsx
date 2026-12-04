@@ -233,7 +233,7 @@ export default function Admin() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productForm, setProductForm] = useState<Partial<Product>>({
-    name: '', tagline: '', description: '', long_description: '', price: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: []
+    name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: []
   });
 
   const handleOpenProductModal = (product?: Product) => {
@@ -242,7 +242,7 @@ export default function Admin() {
       setProductForm(product);
     } else {
       setEditingProduct(null);
-      setProductForm({ name: '', tagline: '', description: '', long_description: '', price: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: [] });
+      setProductForm({ name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: [] });
       setImagePreview(null);
       setSelectedFile(null);
     }
@@ -282,6 +282,12 @@ export default function Admin() {
       }
 
       const submissionData = { ...productForm, image_url: finalImageUrl };
+      if (productForm.stock_quantity != null && (!Number.isInteger(Number(productForm.stock_quantity)) || Number(productForm.stock_quantity) < 0)) {
+        throw new Error('Stock quantity must be a nonnegative whole number.');
+      }
+      if (editingProduct && productForm.stock_quantity != null && Number(productForm.stock_quantity) < Number(editingProduct.reserved_quantity || 0)) {
+        throw new Error(`Stock cannot be lower than the ${editingProduct.reserved_quantity} units currently reserved.`);
+      }
 
       if (editingProduct) {
         const { error } = await supabase.from('products').update(submissionData).eq('id', editingProduct.id);
@@ -585,7 +591,7 @@ export default function Admin() {
                     ) : orders.map((order) => (
                       <tr key={order.id} className="hover:bg-stone-50 transition-colors">
                         <td className="px-6 py-4 font-medium break-words max-w-[120px]">{order.id.slice(0, 8)}...</td>
-                        <td className="px-6 py-4">{order.phone_number}</td>
+                        <td className="px-6 py-4">{String(order.shipping_address?.name || 'Customer').trim().split(/\s+/)[0] || 'Customer'}</td>
                         <td className="px-6 py-4 max-w-[200px] truncate">{order.items?.map((i: any) => i.name).join(', ')}</td>
                         <td className="px-6 py-4">KES {Number(order.amount).toLocaleString()}</td>
                         <td className="px-6 py-4">
@@ -663,6 +669,19 @@ export default function Admin() {
                         onChange={(e) => setProductForm({ ...productForm, price: Number(e.target.value) })}
                         className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-lg focus:ring-2 focus:ring-stone-900 outline-none"
                       />
+                    </div>
+                    <div className="space-y-2">
+                      <label className="text-xs font-bold uppercase tracking-widest">Stock Quantity</label>
+                      <input
+                        required
+                        min="0"
+                        step="1"
+                        type="number"
+                        value={productForm.stock_quantity ?? ''}
+                        onChange={(e) => setProductForm({ ...productForm, stock_quantity: e.target.value === '' ? null : Number(e.target.value) })}
+                        className="w-full px-4 py-3 bg-stone-50 border border-stone-200 rounded-lg focus:ring-2 focus:ring-stone-900 outline-none"
+                      />
+                      <p className="text-[10px] text-stone-400">Available stock = quantity minus active reservations.</p>
                     </div>
                     <div className="space-y-2">
                       <label className="text-xs font-bold uppercase tracking-widest">Category</label>
@@ -770,6 +789,7 @@ export default function Admin() {
                         <th className="px-6 py-4">Product</th>
                         <th className="px-6 py-4">Category</th>
                         <th className="px-6 py-4">Price</th>
+                        <th className="px-6 py-4">Stock</th>
                         <th className="px-6 py-4">Actions</th>
                       </tr>
                     </thead>
@@ -784,6 +804,7 @@ export default function Admin() {
                           </td>
                           <td className="px-6 py-4">{product.category}</td>
                           <td className="px-6 py-4">KES {product.price.toLocaleString()}</td>
+                          <td className={`px-6 py-4 font-bold ${product.stock_quantity === 0 ? 'text-red-600' : 'text-stone-700'}`}>{product.stock_quantity == null ? 'Not initialized' : `${product.stock_quantity - (product.reserved_quantity || 0)} available`}</td>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
                               <button onClick={() => handleOpenProductModal(product)} className="text-stone-400 hover:text-stone-600"><Edit2 className="w-4 h-4" /></button>

@@ -36,6 +36,12 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   }, [cartItems]);
 
   const addToCart = (product: Product) => {
+    const currentQuantity = cartItems.filter(item => item.id === product.id).length;
+    const availableStock = product.stock_quantity == null ? null : Math.max(0, product.stock_quantity - (product.reserved_quantity || 0));
+    if (availableStock != null && currentQuantity >= availableStock) {
+      window.alert(availableStock === 0 ? 'This product is out of stock.' : `Only ${availableStock} unit${availableStock === 1 ? '' : 's'} available.`);
+      return;
+    }
     setCartItems(prev => [...prev, product]);
     setIsCartOpen(true);
   };

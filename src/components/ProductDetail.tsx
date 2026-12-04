@@ -16,6 +16,7 @@ interface ProductDetailProps {
 
 const ProductDetail: React.FC<ProductDetailProps> = ({ product, onBack, onAddToCart }) => {
   const [selectedSize, setSelectedSize] = useState<string | null>(null);
+  const availableStock = product.stock_quantity == null ? null : Math.max(0, product.stock_quantity - (product.reserved_quantity || 0));
   
   // Mock sizes for demonstration if not in data
   const sizes = ['S', 'M', 'L'];
@@ -83,10 +84,12 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onBack, onAddToC
              <div className="flex flex-col gap-4">
                <button 
                  onClick={() => onAddToCart(product)}
-                 className="w-full py-5 bg-[#2C2A26] text-[#F5F2EB] uppercase tracking-widest text-sm font-medium hover:bg-[#433E38] transition-colors"
+                 disabled={availableStock === 0}
+                 className="w-full py-5 bg-[#2C2A26] text-[#F5F2EB] uppercase tracking-widest text-sm font-medium hover:bg-[#433E38] transition-colors disabled:opacity-40 disabled:cursor-not-allowed"
                >
-                 Add to Cart — KES {product.price.toLocaleString()}
+                 {availableStock === 0 ? 'Out of Stock' : `Add to Cart — KES ${product.price.toLocaleString()}`}
                </button>
+               {availableStock !== null && availableStock > 0 && <p className="text-xs text-[#5D5A53]">{availableStock} available</p>}
                <ul className="mt-8 space-y-2 text-sm text-[#5D5A53]">
                  {product.features.map((feature, idx) => (
                    <li key={idx} className="flex items-center gap-3">

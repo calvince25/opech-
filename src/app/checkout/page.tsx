@@ -28,6 +28,10 @@ export default function CheckoutPage() {
   });
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price, 0);
+  const quantities = cartItems.reduce<Record<string, number>>((counts, item) => {
+    counts[item.id] = (counts[item.id] || 0) + 1;
+    return counts;
+  }, {});
 
   useEffect(() => {
     const searchParams = new URLSearchParams(window.location.search);
@@ -66,7 +70,7 @@ export default function CheckoutPage() {
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({
           customer: form,
-          items: cartItems.map(item => ({ id: item.id })),
+          items: Object.entries(quantities).map(([id, quantity]) => ({ id, quantity })),
         }),
       });
       const paymentData = await res.json();
@@ -337,7 +341,7 @@ export default function CheckoutPage() {
                         decoding="async"
                       />
                       <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-stone-900 text-white text-[9px] font-bold flex items-center justify-center rounded-full border-2 border-white">
-                        1
+                        {quantities[item.id] || 1}
                       </span>
                     </div>
                     <div className="flex-1 flex flex-col justify-center">
@@ -346,7 +350,7 @@ export default function CheckoutPage() {
                     </div>
                     <div className="flex flex-col justify-center items-end">
                       <span className="text-sm font-bold text-stone-900">
-                        KES {item.price.toLocaleString()}
+                        KES {(item.price * (quantities[item.id] || 1)).toLocaleString()}
                       </span>
                     </div>
                   </div>

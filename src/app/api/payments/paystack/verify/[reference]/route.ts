@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminClient, settleVerifiedOrder, verifyPaystackTransaction } from '@/lib/paystack';
+import { getAdminClient, releaseOrderInventory, settleVerifiedOrder, verifyPaystackTransaction } from '@/lib/paystack';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ reference: string }> }) {
   try {
@@ -8,7 +8,15 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
       return NextResponse.json({ success: false, message: 'Invalid payment reference.' }, { status: 400 });
     }
     const transaction = await verifyPaystackTransaction(reference);
-    const result = await settleVerifiedOrder(getAdminClient(), transaction);
+    const supabase = getAdminClient();
+    if (transaction.status !== 'success') {
+      if (transaction.metadata?.order_id) {
+        await releaseOrderInventory(supabase, transaction.metadata.order_id);
+        await supabase.from('orders').update({ status: 'failed' }).eq('id', transaction.metadata.order_id).eq('status', 'pending');
+      }
+      return NextResponse.json({ success: false, message: 'Payment was not successful.' }, { status: 400 });
+    }
+    const result = await settleVerifiedOrder(supabase, transaction);
     return NextResponse.json({ success: true, order: result.orderId, alreadyPaid: result.alreadyPaid });
   } catch (error) {
     console.error('Paystack verification error:', error);

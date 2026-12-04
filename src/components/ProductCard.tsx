@@ -12,10 +12,12 @@ interface ProductCardProps {
 
 const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { addToCart, setIsCartOpen } = useCart();
+  const availableStock = product.stock_quantity == null ? null : Math.max(0, product.stock_quantity - (product.reserved_quantity || 0));
+  const outOfStock = availableStock === 0;
 
   const handleCardClick = (e: React.MouseEvent) => {
     e.preventDefault();
-    addToCart(product);
+    if (!outOfStock) addToCart(product);
     setIsCartOpen(true);
   };
 
@@ -35,7 +37,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         <div className="absolute inset-0 bg-[#2C2A26]/0 group-hover:bg-[#2C2A26]/10 transition-colors duration-500 flex items-center justify-center">
             <div className="opacity-0 group-hover:opacity-100 transition-all duration-500 translate-y-4 group-hover:translate-y-0">
                 <span className="bg-stone-900 text-white shadow-2xl px-8 py-4 rounded-full text-xs uppercase tracking-widest font-bold">
-                    Add to Cart
+                    {outOfStock ? 'Out of Stock' : 'Add to Cart'}
                 </span>
             </div>
         </div>
@@ -51,6 +53,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </Link>
         <p className="text-sm font-light text-stone-500 mb-3 tracking-wide">{product.category}</p>
         <span className="text-sm font-medium text-stone-900 block">KES {product.price.toLocaleString()}</span>
+        {availableStock != null && <span className={`text-[10px] font-bold uppercase tracking-widest block mt-2 ${outOfStock ? 'text-red-600' : 'text-stone-400'}`}>{outOfStock ? 'Out of Stock' : `${availableStock} available`}</span>}
       </div>
     </div>
   );

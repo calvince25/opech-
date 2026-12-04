@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { getAdminClient, isValidPaystackSignature, settleVerifiedOrder, type PaystackTransaction } from '@/lib/paystack';
+import { getAdminClient, isValidPaystackSignature, releaseOrderInventory, settleVerifiedOrder, type PaystackTransaction } from '@/lib/paystack';
 
 export async function POST(req: Request) {
   try {
@@ -9,9 +9,16 @@ export async function POST(req: Request) {
       return NextResponse.json({ message: 'Invalid signature.' }, { status: 401 });
     }
     const event = JSON.parse(rawBody) as { event?: string; data?: PaystackTransaction };
-    if (event.event !== 'charge.success') return NextResponse.json({ received: true });
     if (!event.data) return NextResponse.json({ received: true });
-    await settleVerifiedOrder(getAdminClient(), event.data);
+    const supabase = getAdminClient();
+    if (event.event === 'charge.success') await settleVerifiedOrder(supabase, event.data);
+    else if (event.event === 'charge.failed' || event.event === 'charge.cancelled') {
+      const orderId = event.data.metadata?.order_id;
+      if (orderId) {
+        await releaseOrderInventory(supabase, orderId);
+        await supabase.from('orders').update({ status: 'failed' }).eq('id', orderId).eq('status', 'pending');
+      }
+    }
     return NextResponse.json({ received: true });
   } catch (error) {
     console.error('Paystack webhook error:', error);

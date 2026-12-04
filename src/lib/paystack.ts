@@ -95,6 +95,10 @@ export async function settleVerifiedOrder(
   }
 
   if (order.status === 'paid' || order.status === 'completed') {
+    // The inventory commit is idempotent. Re-running it here also repairs a
+    // rare interruption between marking an order paid and committing stock.
+    const { error: alreadyPaidCommitError } = await supabase.rpc('commit_order_inventory', { p_order_id: order.id });
+    if (alreadyPaidCommitError) throw alreadyPaidCommitError;
     return { orderId: order.id, alreadyPaid: true };
   }
 
@@ -117,7 +121,14 @@ export async function settleVerifiedOrder(
 
   // A second delivery sees the already-paid order and returns successfully.
   if (!updated) return { orderId: order.id, alreadyPaid: true };
+  const { error: commitError } = await supabase.rpc('commit_order_inventory', { p_order_id: order.id });
+  if (commitError) throw commitError;
   return { orderId: order.id, alreadyPaid: false };
+}
+
+export async function releaseOrderInventory(supabase: SupabaseClient, orderId: string, expired = false): Promise<void> {
+  const { error } = await supabase.rpc('release_order_inventory', { p_order_id: orderId, p_expired: expired });
+  if (error) throw error;
 }
 
 export function isValidPaystackSignature(rawBody: string, signature: string): boolean {

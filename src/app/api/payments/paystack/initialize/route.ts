@@ -5,72 +5,67 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mellsfashion.co
 
 export async function POST(req: Request) {
   let orderId: string | null = null;
+  const supabase = getAdminClient();
   try {
     const body = await req.json();
     const { customer, items } = body;
     if (!customer?.email || !customer?.firstName || !customer?.lastName || !customer?.phone || !customer?.address || !customer?.city) {
       return NextResponse.json({ message: 'Please complete all required customer and delivery details.' }, { status: 400 });
     }
-    if (!Array.isArray(items) || items.length === 0 || items.some((item) => !item?.id)) {
+    if (!Array.isArray(items) || items.length === 0 || items.some((item) => !item?.id || !Number.isInteger(item.quantity) || item.quantity < 1)) {
       return NextResponse.json({ message: 'Your cart is empty or invalid.' }, { status: 400 });
     }
 
-    const supabase = getAdminClient();
-    const productIds = items.map((item: { id: string }) => item.id);
+    const quantities = new Map<string, number>();
+    for (const item of items as Array<{ id: string; quantity: number }>) quantities.set(item.id, (quantities.get(item.id) || 0) + item.quantity);
+    const productIds = [...quantities.keys()];
+    await supabase.rpc('release_expired_inventory');
+
     const { data: products, error: productError } = await supabase
       .from('products')
-      .select('id, name, price, image_url, category')
+      .select('id, name, price, image_url, category, stock_quantity, reserved_quantity')
       .in('id', productIds);
     if (productError) throw productError;
-    if (!products || products.length !== productIds.length) {
-      return NextResponse.json({ message: 'One or more products are no longer available.' }, { status: 400 });
-    }
+    if (!products || products.length !== productIds.length) return NextResponse.json({ message: 'One or more products are no longer available.' }, { status: 409 });
 
     const productMap = new Map(products.map((product) => [product.id, product]));
-    const verifiedItems = productIds.map((id: string) => {
-      const product = productMap.get(id);
-      return { id: product.id, name: product.name, price: Number(product.price), image_url: product.image_url, category: product.category };
+    for (const [id, quantity] of quantities) {
+      const product = productMap.get(id)!;
+      if (product.stock_quantity != null && product.stock_quantity - (product.reserved_quantity || 0) < quantity) {
+        return NextResponse.json({ message: `${product.name} has only ${Math.max(0, product.stock_quantity - (product.reserved_quantity || 0))} available.` }, { status: 409 });
+      }
+    }
+    const verifiedItems = productIds.map((id) => {
+      const product = productMap.get(id)!;
+      return { id, quantity: quantities.get(id)!, name: product.name, price: Number(product.price), image_url: product.image_url, category: product.category };
     });
-    const amountKes = verifiedItems.reduce((sum, item) => sum + item.price, 0);
-    const amount = amountInSmallestUnit(amountKes);
+    const amountKes = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const paymentReference = createPaymentReference();
 
-    const { data: order, error: orderError } = await supabase
-      .from('orders')
-      .insert({
-        customer_id: null,
-        phone_number: String(customer.phone).trim(),
-        amount: amountKes,
-        items: verifiedItems,
-        status: 'pending',
-        payment_provider: 'paystack',
-        payment_reference: paymentReference,
-        shipping_address: {
-          name: `${customer.firstName} ${customer.lastName}`.trim(),
-          email: String(customer.email).trim().toLowerCase(),
-          address: String(customer.address).trim(),
-          city: String(customer.city).trim(),
-        },
-      })
-      .select('id')
-      .single();
+    const { data: order, error: orderError } = await supabase.from('orders').insert({
+      customer_id: null, phone_number: String(customer.phone).trim(), amount: amountKes, items: verifiedItems, status: 'pending', payment_provider: 'paystack', payment_reference: paymentReference,
+      shipping_address: { name: `${customer.firstName} ${customer.lastName}`.trim(), email: String(customer.email).trim().toLowerCase(), address: String(customer.address).trim(), city: String(customer.city).trim() },
+    }).select('id').single();
     if (orderError || !order) throw orderError || new Error('Unable to create order.');
     orderId = order.id;
 
+    const { error: reservationError } = await supabase.rpc('reserve_order_inventory', {
+      p_order_id: order.id,
+      p_items: verifiedItems.map(({ id, quantity }) => ({ id, quantity })),
+      p_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
+    });
+    if (reservationError) {
+      await supabase.from('orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
+      return NextResponse.json({ message: reservationError.message.includes('OUT_OF_STOCK') ? 'One or more items are no longer available.' : 'Unable to reserve your items. Please try again.' }, { status: 409 });
+    }
+
     const paystackResponse = await fetch('https://api.paystack.co/transaction/initialize', {
-      method: 'POST',
-      headers: { Authorization: `Bearer ${getPaystackSecretKey()}`, 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        email: String(customer.email).trim().toLowerCase(),
-        amount: String(amount),
-        currency: 'KES',
-        reference: paymentReference,
-        callback_url: `${siteUrl}/payment/callback`,
-        metadata: { order_id: order.id, payment_reference: paymentReference },
-      }),
+      method: 'POST', headers: { Authorization: `Bearer ${getPaystackSecretKey()}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: String(customer.email).trim().toLowerCase(), amount: String(amountInSmallestUnit(amountKes)), currency: 'KES', reference: paymentReference, callback_url: `${siteUrl}/payment/callback`, metadata: { order_id: order.id, payment_reference: paymentReference } }),
     });
     const paystackData = await paystackResponse.json();
     if (!paystackResponse.ok || !paystackData.status || !paystackData.data?.authorization_url) {
+      await supabase.rpc('release_order_inventory', { p_order_id: order.id, p_expired: false });
       await supabase.from('orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
       return NextResponse.json({ message: paystackData.message || 'Paystack could not initialize the payment.' }, { status: 502 });
     }
@@ -78,7 +73,7 @@ export async function POST(req: Request) {
   } catch (error) {
     console.error('Paystack initialization error:', error);
     if (orderId) {
-      try { await getAdminClient().from('orders').update({ status: 'failed' }).eq('id', orderId).eq('status', 'pending'); } catch {}
+      try { await supabase.rpc('release_order_inventory', { p_order_id: orderId, p_expired: false }); await supabase.from('orders').update({ status: 'failed' }).eq('id', orderId).eq('status', 'pending'); } catch {}
     }
     return NextResponse.json({ message: 'Unable to start payment. Please try again.' }, { status: 500 });
   }

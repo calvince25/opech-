@@ -9,7 +9,7 @@ import { useCart } from '@/providers/CartProvider';
 import { useAuth } from '@/providers/AuthProvider';
 
 export default function MainLayout({ children }: { children: React.ReactNode }) {
-  const { cartItems, isCartOpen, setIsCartOpen, removeFromCart } = useCart();
+  const { cartItems, isCartOpen, setIsCartOpen, removeFromCart, addToCart } = useCart();
   const { user, isAdmin } = useAuth();
 
   const handleLinkClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
@@ -41,6 +41,7 @@ export default function MainLayout({ children }: { children: React.ReactNode }) 
         onClose={() => setIsCartOpen(false)} 
         items={cartItems} 
         onRemoveItem={removeFromCart} 
+        onAddItem={addToCart}
         onCheckout={() => {
           setIsCartOpen(false);
           // router logic will be handled in CartDrawer usually

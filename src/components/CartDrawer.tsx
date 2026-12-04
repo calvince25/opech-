@@ -11,12 +11,21 @@ interface CartDrawerProps {
   onClose: () => void;
   items: Product[];
   onRemoveItem: (index: number) => void;
+  onAddItem: (product: Product) => void;
   onCheckout: () => void;
 }
 
-const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemoveItem }) => {
+const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemoveItem, onAddItem }) => {
   const router = useRouter();
   const total = items.reduce((sum, item) => sum + item.price, 0);
+  const quantities = items.reduce<Record<string, number>>((counts, item) => {
+    counts[item.id] = (counts[item.id] || 0) + 1;
+    return counts;
+  }, {});
+  const stockIssues = items.filter(item => {
+    const available = item.stock_quantity == null ? null : Math.max(0, item.stock_quantity - (item.reserved_quantity || 0));
+    return available != null && (available <= 0 || (quantities[item.id] || 0) > available);
+  });
 
   const handleCheckout = () => {
     onClose();
@@ -97,13 +106,16 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
                     <p className="text-[10px] text-stone-400 uppercase tracking-[0.2em] font-bold mt-1">
                       {item.category}
                     </p>
+                    <p className={`text-[10px] mt-2 font-bold ${item.stock_quantity != null && Math.max(0, item.stock_quantity - (item.reserved_quantity || 0)) === 0 ? 'text-red-600' : 'text-stone-500'}`}>
+                      {item.stock_quantity == null ? 'Stock availability confirmed at checkout' : Math.max(0, item.stock_quantity - (item.reserved_quantity || 0)) === 0 ? 'Out of Stock' : `${Math.max(0, item.stock_quantity - (item.reserved_quantity || 0) - (quantities[item.id] || 0))} remaining after cart`}
+                    </p>
                   </div>
-                  <button
-                    onClick={() => onRemoveItem(idx)}
-                    className="text-[10px] font-bold uppercase tracking-widest text-stone-300 hover:text-red-500 self-start transition-colors"
-                  >
-                    Remove
-                  </button>
+                  <div className="flex items-center gap-3">
+                    <button onClick={() => onRemoveItem(idx)} className="w-7 h-7 rounded-full border border-stone-200 text-stone-500 hover:text-stone-900" aria-label="Decrease quantity">−</button>
+                    <span className="text-xs font-bold">{quantities[item.id] || 1}</span>
+                    <button onClick={() => onAddItem(item)} disabled={item.stock_quantity != null && (quantities[item.id] || 0) >= Math.max(0, item.stock_quantity - (item.reserved_quantity || 0))} className="w-7 h-7 rounded-full border border-stone-200 text-stone-500 hover:text-stone-900 disabled:opacity-30" aria-label="Increase quantity">+</button>
+                    <button onClick={() => onRemoveItem(idx)} className="text-[10px] font-bold uppercase tracking-widest text-stone-300 hover:text-red-500 self-start transition-colors">Remove</button>
+                  </div>
                 </div>
               </div>
             ))
@@ -134,9 +146,16 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
               💡 Prices shown are <strong>exclusive of delivery</strong>. Delivery fee confirmed at dispatch.
             </p>
 
+            {stockIssues.length > 0 && (
+              <p className="text-xs text-red-700 bg-red-50 border border-red-100 rounded-xl py-3 px-4">
+                Adjust your cart before checkout: one or more products are out of stock or exceed the latest available quantity.
+              </p>
+            )}
+
             <button
               onClick={handleCheckout}
-              className="w-full py-5 bg-stone-950 text-stone-50 uppercase tracking-[0.3em] text-[10px] font-bold hover:bg-stone-800 active:scale-[0.98] transition-all shadow-xl rounded-full"
+              disabled={stockIssues.length > 0}
+              className="w-full py-5 bg-stone-950 text-stone-50 uppercase tracking-[0.3em] text-[10px] font-bold hover:bg-stone-800 active:scale-[0.98] transition-all shadow-xl rounded-full disabled:opacity-40 disabled:cursor-not-allowed"
             >
               Proceed to Checkout →
             </button>
