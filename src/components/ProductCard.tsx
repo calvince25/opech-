@@ -17,6 +17,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   const { isWishlisted, toggleWishlist } = useWishlist();
   const availableStock = product.stock_quantity == null ? null : Math.max(0, product.stock_quantity - (product.reserved_quantity || 0));
   const outOfStock = availableStock === 0;
+  const lowStock = availableStock != null && availableStock > 0 && availableStock <= 3;
 
   const handleCardClick = (e: React.MouseEvent) => {
     e.preventDefault();
@@ -70,7 +71,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
         </Link>
         <p className="text-sm font-light text-stone-500 mb-3 tracking-wide">{product.category}</p>
         <span className="text-sm font-medium text-stone-900 block">KES {product.price.toLocaleString()}</span>
-        {availableStock != null && <span className={`text-[10px] font-bold uppercase tracking-widest block mt-2 ${outOfStock ? 'text-red-600' : 'text-stone-400'}`}>{outOfStock ? 'Out of Stock' : `${availableStock} available`}</span>}
+        {availableStock != null && (
+          <span className={`inline-flex items-center justify-center min-h-8 px-3 rounded-full text-xs font-bold uppercase tracking-widest block mt-3 ${outOfStock ? 'bg-red-100 text-red-800' : lowStock ? 'bg-amber-100 text-amber-900' : 'bg-emerald-100 text-emerald-900'}`} role="status">
+            {outOfStock ? 'Out of Stock' : lowStock ? `Only ${availableStock} Left` : 'In Stock'}
+          </span>
+        )}
       </div>
     </div>
   );

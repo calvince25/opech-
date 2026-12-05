@@ -45,6 +45,11 @@ input, select, textarea {
   @apply bg-transparent border-b border-stone-200 py-3 outline-none focus:border-stone-950 transition-colors;
 }
 
+button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
+  outline: 3px solid #1c1917;
+  outline-offset: 3px;
+}
+
 /* Article Content Formatting (Mel's Fashion Journal) */
 .article-content p {
   margin-bottom: 2rem;

@@ -14,6 +14,7 @@ export default function CheckoutPage() {
   const router = useRouter();
 
   const [loading, setLoading] = useState(false);
+  const [formError, setFormError] = useState('');
   const [orderSuccess, setOrderSuccess] = useState(false);
   const [orderId, setOrderId] = useState('');
   const [successItems, setSuccessItems] = useState<typeof cartItems>([]);
@@ -52,14 +53,16 @@ export default function CheckoutPage() {
     }
   }, [cartItems, clearCart, router, subtotal]);
 
-  const setField = (key: keyof typeof form, val: string) =>
+  const setField = (key: keyof typeof form, val: string) => {
+    setFormError('');
     setForm(prev => ({ ...prev, [key]: val }));
+  };
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
     if (!form.phone || form.phone.trim().length < 9) {
-      alert('Please enter a valid phone number.');
+      setFormError('Please enter a valid phone number with at least 9 digits.');
       return;
     }
 
@@ -87,7 +90,7 @@ export default function CheckoutPage() {
       window.location.assign(paymentData.authorization_url);
     } catch (err: any) {
       console.error('Checkout Error:', err);
-      alert('Something went wrong: ' + (err.message || 'Unknown error'));
+      setFormError('Something went wrong: ' + (err.message || 'Unknown error'));
     } finally {
       setLoading(false);
     }
@@ -192,66 +195,76 @@ export default function CheckoutPage() {
               <h1 className="text-4xl font-serif text-stone-900">Delivery Details</h1>
             </div>
 
-            <form onSubmit={handleSubmit} className="space-y-10">
+            <form onSubmit={handleSubmit} className="space-y-10" aria-labelledby="delivery-details-heading">
               {/* Contact */}
               <div className="space-y-6">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500 pb-2 border-b border-stone-200">
+                <h2 id="delivery-details-heading" className="text-base font-bold uppercase tracking-widest text-stone-800 pb-3 border-b-2 border-stone-300">
                   Contact Information
                 </h2>
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                      First Name *
+                    <label htmlFor="checkout-first-name" className="text-sm font-bold uppercase tracking-widest text-stone-800">
+                      First Name <span aria-hidden="true">*</span>
                     </label>
                     <input
+                      id="checkout-first-name"
                       required
+                      aria-required="true"
                       type="text"
                       value={form.firstName}
                       onChange={e => setField('firstName', e.target.value)}
                       placeholder="e.g. Amina"
-                      className="w-full bg-transparent border-b-2 border-stone-200 py-3 text-stone-900 placeholder-stone-300 outline-none focus:border-stone-900 transition-colors"
+                      className="w-full h-14 px-4 bg-white/80 border-2 border-stone-400 rounded-lg py-3 text-base text-stone-950 placeholder-stone-600 outline-none focus:border-stone-950 focus:ring-4 focus:ring-stone-900/20 transition-colors"
                     />
                   </div>
                   <div className="space-y-2">
-                    <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                      Last Name *
+                    <label htmlFor="checkout-last-name" className="text-sm font-bold uppercase tracking-widest text-stone-800">
+                      Last Name <span aria-hidden="true">*</span>
                     </label>
                     <input
+                      id="checkout-last-name"
                       required
+                      aria-required="true"
                       type="text"
                       value={form.lastName}
                       onChange={e => setField('lastName', e.target.value)}
                       placeholder="e.g. Wanjiku"
-                      className="w-full bg-transparent border-b-2 border-stone-200 py-3 text-stone-900 placeholder-stone-300 outline-none focus:border-stone-900 transition-colors"
+                      className="w-full h-14 px-4 bg-white/80 border-2 border-stone-400 rounded-lg py-3 text-base text-stone-950 placeholder-stone-600 outline-none focus:border-stone-950 focus:ring-4 focus:ring-stone-900/20 transition-colors"
                     />
                   </div>
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                    Email Address *
+                  <label htmlFor="checkout-email" className="text-sm font-bold uppercase tracking-widest text-stone-800">
+                    Email Address <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="checkout-email"
                     required
+                    aria-required="true"
                     type="email"
                     value={form.email}
                     onChange={e => setField('email', e.target.value)}
                     placeholder="amina@example.com"
-                    className="w-full bg-transparent border-b-2 border-stone-200 py-3 text-stone-900 placeholder-stone-300 outline-none focus:border-stone-900 transition-colors"
+                    className="w-full h-14 px-4 bg-white/80 border-2 border-stone-400 rounded-lg py-3 text-base text-stone-950 placeholder-stone-600 outline-none focus:border-stone-950 focus:ring-4 focus:ring-stone-900/20 transition-colors"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                      Phone Number *
+                  <label htmlFor="checkout-phone" className="text-sm font-bold uppercase tracking-widest text-stone-800">
+                      Phone Number <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="checkout-phone"
                     required
+                    aria-required="true"
+                    aria-invalid={Boolean(formError)}
+                    aria-describedby="checkout-phone-help checkout-form-error"
                     type="tel"
                     value={form.phone}
                     onChange={e => setField('phone', e.target.value)}
                     placeholder="07XX XXX XXX"
-                    className="w-full bg-transparent border-b-2 border-stone-200 py-3 text-stone-900 placeholder-stone-300 outline-none focus:border-stone-900 transition-colors font-bold tracking-widest text-lg"
+                    className={`w-full h-14 px-4 bg-white/80 border-2 rounded-lg py-3 text-base text-stone-950 placeholder-stone-600 outline-none focus:border-stone-950 focus:ring-4 focus:ring-stone-900/20 transition-colors font-bold tracking-widest ${formError ? 'border-red-700 ring-2 ring-red-700/20' : 'border-stone-400'}`}
                   />
-                  <p className="text-[10px] text-stone-400 italic">
+                  <p id="checkout-phone-help" className="text-sm text-stone-700 leading-relaxed">
                     You will complete payment securely on Paystack using the payment methods available for your account.
                   </p>
                 </div>
@@ -259,33 +272,37 @@ export default function CheckoutPage() {
 
               {/* Delivery Address */}
               <div className="space-y-6">
-                <h2 className="text-sm font-bold uppercase tracking-widest text-stone-500 pb-2 border-b border-stone-200">
+                <h2 className="text-base font-bold uppercase tracking-widest text-stone-800 pb-3 border-b-2 border-stone-300">
                   Delivery Address
                 </h2>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                    Street / Estate / Building *
+                  <label htmlFor="checkout-address" className="text-sm font-bold uppercase tracking-widest text-stone-800">
+                    Street / Estate / Building <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="checkout-address"
                     required
+                    aria-required="true"
                     type="text"
                     value={form.address}
                     onChange={e => setField('address', e.target.value)}
                     placeholder="e.g. Westlands, Mpaka Road, ABC Apartments"
-                    className="w-full bg-transparent border-b-2 border-stone-200 py-3 text-stone-900 placeholder-stone-300 outline-none focus:border-stone-900 transition-colors"
+                    className="w-full h-14 px-4 bg-white/80 border-2 border-stone-400 rounded-lg py-3 text-base text-stone-950 placeholder-stone-600 outline-none focus:border-stone-950 focus:ring-4 focus:ring-stone-900/20 transition-colors"
                   />
                 </div>
                 <div className="space-y-2">
-                  <label className="text-[10px] font-bold uppercase tracking-widest text-stone-400">
-                    City *
+                  <label htmlFor="checkout-city" className="text-sm font-bold uppercase tracking-widest text-stone-800">
+                    City <span aria-hidden="true">*</span>
                   </label>
                   <input
+                    id="checkout-city"
                     required
+                    aria-required="true"
                     type="text"
                     value={form.city}
                     onChange={e => setField('city', e.target.value)}
                     placeholder="Nairobi"
-                    className="w-full bg-transparent border-b-2 border-stone-200 py-3 text-stone-900 placeholder-stone-300 outline-none focus:border-stone-900 transition-colors"
+                    className="w-full h-14 px-4 bg-white/80 border-2 border-stone-400 rounded-lg py-3 text-base text-stone-950 placeholder-stone-600 outline-none focus:border-stone-950 focus:ring-4 focus:ring-stone-900/20 transition-colors"
                   />
                 </div>
               </div>
@@ -302,6 +319,12 @@ export default function CheckoutPage() {
                   </p>
                 </div>
               </div>
+
+              {formError && (
+                <p id="checkout-form-error" role="alert" className="rounded-lg border-2 border-red-700 bg-red-50 px-4 py-3 text-base font-semibold text-red-900">
+                  {formError}
+                </p>
+              )}
 
               {/* Submit */}
               <button

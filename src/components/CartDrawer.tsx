@@ -47,21 +47,25 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
         className={`fixed inset-y-0 right-0 w-full md:w-[480px] bg-[#F5F2EB] z-[70] shadow-2xl transform transition-transform duration-500 ease-in-out border-l border-stone-200 flex flex-col ${
           isOpen ? 'translate-x-0' : 'translate-x-full'
         }`}
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="cart-drawer-title"
       >
         {/* Header */}
         <div className="flex items-center justify-between px-8 py-6 border-b border-stone-200">
           <div className="flex items-center gap-3">
             <ShoppingBag className="w-5 h-5 text-stone-700" />
-            <h2 className="text-base font-serif text-stone-900 tracking-wide">
+            <h2 id="cart-drawer-title" className="text-lg font-serif text-stone-950 tracking-wide">
               Your Selection
-              <span className="ml-2 text-[11px] font-bold uppercase tracking-widest text-stone-400">
+              <span className="ml-2 text-sm font-bold uppercase tracking-widest text-stone-700">
                 ({items.length})
               </span>
             </h2>
           </div>
           <button
             onClick={onClose}
-            className="w-8 h-8 flex items-center justify-center rounded-full hover:bg-stone-200 text-stone-400 hover:text-stone-900 transition-all"
+            className="w-11 h-11 flex items-center justify-center rounded-full hover:bg-stone-200 text-stone-700 hover:text-stone-950 transition-all focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/25"
+            aria-label="Close shopping cart"
           >
             <X className="w-4 h-4" />
           </button>
@@ -103,18 +107,26 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
                         KES {item.price.toLocaleString()}
                       </span>
                     </div>
-                    <p className="text-[10px] text-stone-400 uppercase tracking-[0.2em] font-bold mt-1">
+                    <p className="text-xs text-stone-700 uppercase tracking-[0.16em] font-bold mt-2">
                       {item.category}
                     </p>
-                    <p className={`text-[10px] mt-2 font-bold ${item.stock_quantity != null && Math.max(0, item.stock_quantity - (item.reserved_quantity || 0)) === 0 ? 'text-red-600' : 'text-stone-500'}`}>
-                      {item.stock_quantity == null ? 'Stock availability confirmed at checkout' : Math.max(0, item.stock_quantity - (item.reserved_quantity || 0)) === 0 ? 'Out of Stock' : `${Math.max(0, item.stock_quantity - (item.reserved_quantity || 0) - (quantities[item.id] || 0))} remaining after cart`}
-                    </p>
+                    {(() => {
+                      const available = item.stock_quantity == null ? null : Math.max(0, item.stock_quantity - (item.reserved_quantity || 0));
+                      const remainingAfterCart = available == null ? null : Math.max(0, available - (quantities[item.id] || 0));
+                      const isOut = available === 0;
+                      const isLow = available != null && available > 0 && remainingAfterCart != null && remainingAfterCart <= 3;
+                      return (
+                        <p className={`text-sm mt-2 font-bold ${isOut ? 'text-red-700' : isLow ? 'text-amber-800' : 'text-emerald-800'}`} role="status">
+                          {available == null ? 'Availability confirmed at checkout' : isOut ? 'Out of Stock' : isLow ? `Only ${remainingAfterCart} left after cart` : `${remainingAfterCart} available after cart`}
+                        </p>
+                      );
+                    })()}
                   </div>
                   <div className="flex items-center gap-3">
-                    <button onClick={() => onRemoveItem(idx)} className="w-7 h-7 rounded-full border border-stone-200 text-stone-500 hover:text-stone-900" aria-label="Decrease quantity">−</button>
-                    <span className="text-xs font-bold">{quantities[item.id] || 1}</span>
-                    <button onClick={() => onAddItem(item)} disabled={item.stock_quantity != null && (quantities[item.id] || 0) >= Math.max(0, item.stock_quantity - (item.reserved_quantity || 0))} className="w-7 h-7 rounded-full border border-stone-200 text-stone-500 hover:text-stone-900 disabled:opacity-30" aria-label="Increase quantity">+</button>
-                    <button onClick={() => onRemoveItem(idx)} className="text-[10px] font-bold uppercase tracking-widest text-stone-300 hover:text-red-500 self-start transition-colors">Remove</button>
+                    <button onClick={() => onRemoveItem(idx)} className="w-11 h-11 rounded-full border-2 border-stone-500 bg-white text-stone-950 text-xl leading-none hover:bg-stone-900 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/25" aria-label={`Decrease quantity of ${item.name}`}>−</button>
+                    <span className="min-w-8 text-center text-base font-bold text-stone-950" aria-label={`${quantities[item.id] || 1} in cart`}>{quantities[item.id] || 1}</span>
+                    <button onClick={() => onAddItem(item)} disabled={item.stock_quantity != null && (quantities[item.id] || 0) >= Math.max(0, item.stock_quantity - (item.reserved_quantity || 0))} className="w-11 h-11 rounded-full border-2 border-stone-500 bg-white text-stone-950 text-xl leading-none hover:bg-stone-900 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/25" aria-label={`Increase quantity of ${item.name}`}>+</button>
+                    <button onClick={() => onRemoveItem(idx)} className="ml-auto min-h-11 px-3 text-sm font-bold uppercase tracking-widest text-stone-800 underline underline-offset-4 hover:text-red-700 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-700/25" aria-label={`Remove one ${item.name} from cart`}>Remove</button>
                   </div>
                 </div>
               </div>
