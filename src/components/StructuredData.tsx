@@ -1,7 +1,7 @@
 import React from 'react';
 
 interface StructuredDataProps {
-  type: 'LocalBusiness' | 'Product' | 'CollectionPage';
+  type: 'LocalBusiness' | 'Product' | 'CollectionPage' | 'BreadcrumbList';
   data: any;
 }
 
@@ -76,6 +76,17 @@ export default function StructuredData({ type, data }: StructuredDataProps) {
         "name": "Premium Handbags Kenya Collection | Mel's Fashion",
         "description": "Browse our exclusive collection of handcrafted premium handbags in Kenya. Artisanal clutches, totes and crossbody bags.",
         "url": "https://www.mellsfashion.co.ke"
+    };
+  } else if (type === 'BreadcrumbList') {
+    schema = {
+      "@context": "https://schema.org",
+      "@type": "BreadcrumbList",
+      "itemListElement": (data.links || []).map((link: { name: string; href: string }, index: number) => ({
+        "@type": "ListItem",
+        "position": index + 1,
+        "name": link.name,
+        "item": `https://www.mellsfashion.co.ke${link.href}`,
+      })),
     };
   }
 

@@ -1,12 +1,12 @@
 "use client";
 
 import React from 'react';
-import Image from 'next/image';
 import { Product } from '../types';
 import { useCart } from '@/providers/CartProvider';
 import Link from 'next/link';
 import { Heart } from 'lucide-react';
 import { useWishlist } from '@/providers/WishlistProvider';
+import ProductImage from './ProductImage';
 
 interface ProductCardProps {
   product: Product;
@@ -28,13 +28,11 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
   return (
     <div onClick={handleCardClick} className="group flex flex-col gap-4 cursor-pointer no-underline">
       <div className="relative w-full aspect-square overflow-hidden bg-[#EBE7DE]">
-        <Image 
+        <ProductImage
           src={product.image_url} 
           alt={`${product.name} - Handcrafted Leather Handbag in Nairobi`} 
-          fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="object-contain object-center sepia-[0.1]"
-          loading="lazy"
+          foregroundClassName="sepia-[0.1]"
         />
 
         <button

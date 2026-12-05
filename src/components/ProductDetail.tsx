@@ -7,6 +7,7 @@
 import React, { useState } from 'react';
 import { Product } from '../types';
 import Reviews from './Reviews';
+import ProductImage from './ProductImage';
 
 interface ProductDetailProps {
   product: Product;
@@ -41,11 +42,11 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onBack, onAddToC
           
           {/* Left: Main Image Only */}
           <div className="flex flex-col gap-4">
-            <div className="w-full aspect-[4/5] bg-[#EBE7DE] overflow-hidden">
-              <img 
+            <div className="relative w-full aspect-[4/5] bg-[#EBE7DE] overflow-hidden">
+              <ProductImage
                 src={product.image_url} 
                 alt={product.name} 
-                className="w-full h-full object-contain object-center animate-fade-in-up"
+                foregroundClassName="animate-fade-in-up"
               />
             </div>
           </div>

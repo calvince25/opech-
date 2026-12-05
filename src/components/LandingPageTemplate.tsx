@@ -1,5 +1,6 @@
 import React from 'react';
 import Link from 'next/link';
+import ProductImage from './ProductImage';
 import StructuredData from '@/components/SEO/StructuredData';
 import { Product } from '@/types';
 
@@ -85,10 +86,10 @@ export default function LandingPageTemplate({
               {products.slice(0, 4).map((product) => (
                 <div key={product.id} className="group flex flex-col bg-white rounded-2xl overflow-hidden border border-stone-100 shadow-sm hover:shadow-md transition-all duration-300">
                   <div className="aspect-[4/5] bg-stone-50 relative overflow-hidden">
-                    <img 
+                    <ProductImage
                       src={product.image_url || 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&q=80&w=800'} 
                       alt={product.name}
-                      className="w-full h-full object-contain object-center"
+                      foregroundClassName=""
                     />
                   </div>
                   <div className="p-6 flex flex-col flex-grow justify-between space-y-4">

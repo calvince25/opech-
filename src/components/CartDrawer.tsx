@@ -1,10 +1,10 @@
 "use client";
 
 import React from 'react';
-import Image from 'next/image';
 import { Product } from '../types';
 import { useRouter } from 'next/navigation';
 import { ShoppingBag, X, Truck } from 'lucide-react';
+import ProductImage from './ProductImage';
 
 interface CartDrawerProps {
   isOpen: boolean;
@@ -90,13 +90,10 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
             items.map((item, idx) => (
               <div key={`${item.id}-${idx}`} className="flex gap-5 group">
                 <div className="relative w-20 h-24 bg-stone-100 flex-shrink-0 overflow-hidden rounded-lg">
-                  <Image
+                  <ProductImage
                     src={item.image_url}
                     alt={item.name}
-                    fill
                     sizes="80px"
-                    className="object-contain object-center"
-                    loading="lazy"
                   />
                 </div>
                 <div className="flex-1 flex flex-col justify-between py-1">

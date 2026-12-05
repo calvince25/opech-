@@ -11,6 +11,7 @@ import Reviews from '@/components/Reviews';
 import StructuredData from '@/components/SEO/StructuredData';
 import HomepageSEOContent from '@/components/HomepageSEOContent';
 import { supabase } from '@/lib/supabase';
+import ProductImage from '@/components/ProductImage';
 
 export const metadata: Metadata = {
   title: "Mel's Fashion | Premium Handbags Nairobi | Handcrafted in Kenya",
@@ -80,11 +81,9 @@ export default async function Home() {
                   <div className="absolute inset-0 bg-stone-900/20 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center text-center px-4">
                     <span className="text-white text-[10px] font-bold tracking-widest uppercase">{product.name}</span>
                   </div>
-                  <img 
+                  <ProductImage
                     src={product.image_url || `https://images.unsplash.com/photo-159${i}223274512-ad4803739b7c?auto=format&fit=crop&q=80&w=600`} 
                     alt={product.name || "Mels Fashion Collection"} 
-                    className="w-full h-full object-contain object-center"
-                    loading="lazy"
                   />
                 </div>
               ))
@@ -95,11 +94,9 @@ export default async function Home() {
                   <div className="absolute inset-0 bg-stone-900/20 opacity-0 group-hover:opacity-100 transition-opacity z-10 flex items-center justify-center">
                     <span className="text-white text-xs font-bold tracking-widest uppercase">View Gallery</span>
                   </div>
-                  <img 
+                  <ProductImage
                     src={`https://images.unsplash.com/photo-159${i}223274512-ad4803739b7c?auto=format&fit=crop&q=80&w=600`} 
                     alt={`Mel's Fashion handcrafted leather handbag collection — premium bags made in Nairobi Kenya`}
-                    className="w-full h-full object-contain object-center"
-                    loading="lazy"
                   />
                 </div>
               ))

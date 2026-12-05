@@ -5,6 +5,7 @@ import { useCart } from '@/providers/CartProvider';
 import { useAuth } from '@/providers/AuthProvider';
 import { Loader2, CheckCircle2, ShieldCheck, Truck, ChevronLeft, Package } from 'lucide-react';
 import GoogleReviewCTA from '@/components/GoogleReviewCTA';
+import ProductImage from '@/components/ProductImage';
 import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
@@ -361,12 +362,9 @@ export default function CheckoutPage() {
                   <div key={i} className="flex gap-5">
                     <div className="w-18 h-20 flex-shrink-0 rounded-xl overflow-hidden bg-stone-50 border border-stone-100 relative"
                          style={{ width: '72px', height: '80px' }}>
-                      <img
+                      <ProductImage
                         src={item.image_url}
                         alt={item.name}
-                        className="w-full h-full object-contain object-center"
-                        loading="lazy"
-                        decoding="async"
                       />
                       <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-stone-900 text-white text-[9px] font-bold flex items-center justify-center rounded-full border-2 border-white">
                         {quantities[item.id] || 1}

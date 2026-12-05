@@ -1,7 +1,6 @@
 "use client";
 
 import React, { useState } from 'react';
-import Image from 'next/image';
 import { Product } from '@/types';
 import { useCart } from '@/providers/CartProvider';
 import ProductCard from './ProductCard';
@@ -9,7 +8,8 @@ import Reviews from './Reviews';
 import { ArrowLeft, Truck, ShieldCheck, MapPin, Sparkles, BookOpen, ArrowRight } from 'lucide-react';
 import Link from 'next/link';
 import { FALLBACK_ARTICLES } from '@/lib/knowledgeHubData';
-import StructuredData from './SEO/StructuredData';
+import StructuredData from './StructuredData';
+import ProductImage from './ProductImage';
 
 // Map product categories to relevant KH article categories
 const CATEGORY_MAP: Record<string, string> = {
@@ -59,19 +59,17 @@ export default function ProductDetailWrapper({ product, relatedProducts }: Props
           {/* Left: Images */}
           <div className="lg:col-span-7 space-y-6">
             <div className="relative aspect-[4/5] bg-stone-100 overflow-hidden rounded-2xl group">
-              <Image 
+              <ProductImage
                 src={product.image_url} 
                 alt={`${product.name} – Handcrafted Leather Handbag in Nairobi`} 
-                fill
                 priority
-                className="object-contain object-center"
               />
             </div>
             {/* Gallery Placeholder - if multiple images existed in DB */}
             <div className="grid grid-cols-3 gap-6">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="relative aspect-square bg-stone-100 rounded-xl overflow-hidden opacity-40 hover:opacity-100 transition-opacity cursor-pointer">
-                   <Image src={product.image_url} alt={`${product.name} — Handcrafted Leather Handbag detail view ${i}`} fill className="object-contain object-center grayscale" />
+                   <ProductImage src={product.image_url} alt={`${product.name} — Handcrafted Leather Handbag detail view ${i}`} foregroundClassName="grayscale" sizes="(max-width: 1024px) 33vw, 240px" />
                 </div>
               ))}
             </div>
