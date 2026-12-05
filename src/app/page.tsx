@@ -83,7 +83,7 @@ export default async function Home() {
                   <img 
                     src={product.image_url || `https://images.unsplash.com/photo-159${i}223274512-ad4803739b7c?auto=format&fit=crop&q=80&w=600`} 
                     alt={product.name || "Mels Fashion Collection"} 
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                    className="w-full h-full object-contain object-center"
                     loading="lazy"
                   />
                 </div>
@@ -98,7 +98,7 @@ export default async function Home() {
                   <img 
                     src={`https://images.unsplash.com/photo-159${i}223274512-ad4803739b7c?auto=format&fit=crop&q=80&w=600`} 
                     alt={`Mel's Fashion handcrafted leather handbag collection — premium bags made in Nairobi Kenya`}
-                    className="w-full h-full object-cover transition-transform duration-700 group-hover:scale-110"
+                    className="w-full h-full object-contain object-center"
                     loading="lazy"
                   />
                 </div>

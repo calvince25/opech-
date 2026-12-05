@@ -95,7 +95,7 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
                     alt={item.name}
                     fill
                     sizes="80px"
-                    className="object-cover transition-transform duration-700 group-hover:scale-105"
+                    className="object-contain object-center"
                     loading="lazy"
                   />
                 </div>

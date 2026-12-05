@@ -64,14 +64,14 @@ export default function ProductDetailWrapper({ product, relatedProducts }: Props
                 alt={`${product.name} – Handcrafted Leather Handbag in Nairobi`} 
                 fill
                 priority
-                className="object-cover transition-transform duration-[2s] group-hover:scale-105"
+                className="object-contain object-center"
               />
             </div>
             {/* Gallery Placeholder - if multiple images existed in DB */}
             <div className="grid grid-cols-3 gap-6">
               {[1, 2, 3].map((i) => (
                 <div key={i} className="relative aspect-square bg-stone-100 rounded-xl overflow-hidden opacity-40 hover:opacity-100 transition-opacity cursor-pointer">
-                   <Image src={product.image_url} alt={`${product.name} — Handcrafted Leather Handbag detail view ${i}`} fill className="object-cover grayscale" />
+                   <Image src={product.image_url} alt={`${product.name} — Handcrafted Leather Handbag detail view ${i}`} fill className="object-contain object-center grayscale" />
                 </div>
               ))}
             </div>

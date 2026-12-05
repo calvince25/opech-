@@ -729,7 +729,7 @@ export default function Admin() {
                           <img 
                             src={imagePreview || productForm.image_url} 
                             alt="Preview" 
-                            className="w-full h-full object-cover"
+                            className="w-full h-full object-contain object-center"
                           />
                           <button 
                             type="button"
@@ -824,7 +824,7 @@ export default function Admin() {
                         <tr key={product.id} className="hover:bg-stone-50 transition-colors">
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
-                              <img src={product.image_url} alt={product.name} className="w-10 h-10 object-cover rounded" />
+                              <img src={product.image_url} alt={product.name} className="w-10 h-10 object-contain object-center rounded" />
                               <span className="font-medium">{product.name}</span>
                             </div>
                           </td>

@@ -45,7 +45,7 @@ const ProductDetail: React.FC<ProductDetailProps> = ({ product, onBack, onAddToC
               <img 
                 src={product.image_url} 
                 alt={product.name} 
-                className="w-full h-full object-cover animate-fade-in-up"
+                className="w-full h-full object-contain object-center animate-fade-in-up"
               />
             </div>
           </div>

@@ -364,7 +364,7 @@ export default function CheckoutPage() {
                       <img
                         src={item.image_url}
                         alt={item.name}
-                        className="w-full h-full object-cover"
+                        className="w-full h-full object-contain object-center"
                         loading="lazy"
                         decoding="async"
                       />

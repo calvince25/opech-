@@ -88,7 +88,7 @@ export default function LandingPageTemplate({
                     <img 
                       src={product.image_url || 'https://images.unsplash.com/photo-1584917865442-de89df76afd3?auto=format&fit=crop&q=80&w=800'} 
                       alt={product.name}
-                      className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-700"
+                      className="w-full h-full object-contain object-center"
                     />
                   </div>
                   <div className="p-6 flex flex-col flex-grow justify-between space-y-4">

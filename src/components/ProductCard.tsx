@@ -33,7 +33,7 @@ const ProductCard: React.FC<ProductCardProps> = ({ product }) => {
           alt={`${product.name} - Handcrafted Leather Handbag in Nairobi`} 
           fill
           sizes="(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw"
-          className="object-cover transition-transform duration-1000 ease-in-out group-hover:scale-110 sepia-[0.1]"
+          className="object-contain object-center sepia-[0.1]"
           loading="lazy"
         />
 
