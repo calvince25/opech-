@@ -214,16 +214,36 @@ function KnowledgeHubContent() {
 }
 
 export default function Page() {
+  const featuredGuides = FALLBACK_ARTICLES.slice(0, 8);
+
   return (
-    <Suspense fallback={
-      <div className="min-h-screen bg-[#F5F2EB] pt-32 pb-24 px-6 flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <div className="w-12 h-12 border-4 border-stone-900 border-t-transparent rounded-full animate-spin mx-auto" />
-          <p className="text-stone-500 font-serif italic text-sm">Loading Leather Academy...</p>
+    <>
+      <section className="bg-[#F5F2EB] pt-32 pb-16 px-6">
+        <div className="max-w-4xl mx-auto space-y-6">
+          <span className="text-xs font-bold uppercase tracking-[0.25em] text-stone-500">Mel's Fashion Leather Academy</span>
+          <h1 className="text-4xl md:text-6xl font-serif text-stone-900 leading-tight">Leather handbag guides for shoppers in Kenya</h1>
+          <p className="text-lg text-stone-600 font-light leading-relaxed">
+            The Mel's Fashion Knowledge Hub explains how to choose, identify, style, clean, and protect leather handbags in Kenya. Start with a buying guide for your use case, then browse practical articles about genuine leather, Nairobi delivery, and long-term bag care.
+          </p>
+          <nav aria-label="Featured leather handbag guides" className="flex flex-wrap gap-x-6 gap-y-3 text-sm text-stone-800">
+            {featuredGuides.map((guide) => (
+              <Link key={guide.id} href={`/knowledge-hub/${guide.slug}`} className="underline underline-offset-4 hover:text-stone-500">
+                {guide.title}
+              </Link>
+            ))}
+          </nav>
         </div>
-      </div>
-    }>
-      <KnowledgeHubContent />
-    </Suspense>
+      </section>
+      <Suspense fallback={
+        <div className="min-h-screen bg-[#F5F2EB] pt-16 pb-24 px-6 flex items-center justify-center">
+          <div className="text-center space-y-4">
+            <div className="w-12 h-12 border-4 border-stone-900 border-t-transparent rounded-full animate-spin mx-auto" />
+            <p className="text-stone-500 font-serif italic text-sm">Loading Leather Academy...</p>
+          </div>
+        </div>
+      }>
+        <KnowledgeHubContent />
+      </Suspense>
+    </>
   );
 }

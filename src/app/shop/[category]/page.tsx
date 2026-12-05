@@ -6,6 +6,7 @@ import StructuredData from '@/components/SEO/StructuredData';
 import { notFound } from 'next/navigation';
 import { FALLBACK_ARTICLES } from '@/lib/knowledgeHubData';
 import { BookOpen, ArrowRight } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 
 interface Props {
   params: { category: string };
@@ -71,6 +72,11 @@ export default async function CategoryPage({ params }: Props) {
     notFound();
   }
 
+  const { data: products } = await supabase
+    .from('products')
+    .select('*')
+    .order('created_at', { ascending: false });
+
   return (
     <>
       <StructuredData 
@@ -95,7 +101,7 @@ export default async function CategoryPage({ params }: Props) {
       {/* Passing the category to ProductGrid would be ideal, 
           but ProductGrid currently handles its own filtering.
           I'll modify ProductGrid to accept an initialCategory prop. */}
-      <ProductGrid initialCategory={categoryData.name} />
+      <ProductGrid initialCategory={categoryData.name} initialProducts={products || []} />
 
       {/* Helpful Buying Guides — Context-Specific Internal SEO Links */}
       {(() => {

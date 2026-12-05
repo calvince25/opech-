@@ -1,5 +1,6 @@
 import { MetadataRoute } from 'next';
 import { createClient } from '@supabase/supabase-js';
+import { FALLBACK_ARTICLES } from '@/lib/knowledgeHubData';
 
 export const dynamic = 'force-dynamic';
 
@@ -70,5 +71,15 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     };
   });
 
-  return [...staticRoutes, ...productRoutes, ...blogRoutes];
+  const fallbackKnowledgeRoutes = FALLBACK_ARTICLES.map((article) => ({
+    url: `${baseUrl}/knowledge-hub/${article.slug}`,
+    lastModified: new Date(article.created_at),
+    changeFrequency: 'monthly' as const,
+    priority: 0.7,
+  }));
+
+  const existingUrls = new Set([...staticRoutes, ...blogRoutes].map((route) => route.url));
+  const uniqueFallbackKnowledgeRoutes = fallbackKnowledgeRoutes.filter((route) => !existingUrls.has(route.url));
+
+  return [...staticRoutes, ...productRoutes, ...blogRoutes, ...uniqueFallbackKnowledgeRoutes];
 }

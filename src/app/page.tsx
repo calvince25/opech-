@@ -27,6 +27,11 @@ export default async function Home() {
     .order('created_at', { ascending: false })
     .limit(6);
 
+  const { data: products } = await supabase
+    .from('products')
+    .select('*')
+    .order('created_at', { ascending: false });
+
   const displayImages = recentProducts || [];
 
   return (
@@ -36,7 +41,7 @@ export default async function Home() {
       
       <Hero />
       
-      <ProductGrid />
+      <ProductGrid initialProducts={products || []} />
 
       <SiteOverview />
       

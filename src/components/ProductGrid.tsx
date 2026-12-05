@@ -11,12 +11,14 @@ const categories = ['All', 'Heels', 'Charms', 'Shoulder bags', 'Wallets', 'Leath
 
 interface ProductGridProps {
   initialCategory?: string;
+  initialProducts?: Product[];
 }
 
-const ProductGrid: React.FC<ProductGridProps> = ({ initialCategory = 'All' }) => {
+const ProductGrid: React.FC<ProductGridProps> = ({ initialCategory = 'All', initialProducts }) => {
   const [activeCategory, setActiveCategory] = useState(initialCategory);
-  const [dbProducts, setDbProducts] = useState<Product[]>([]);
-  const [loading, setLoading] = useState(true);
+  const hasInitialProducts = Array.isArray(initialProducts);
+  const [dbProducts, setDbProducts] = useState<Product[]>(initialProducts || []);
+  const [loading, setLoading] = useState(!hasInitialProducts);
 
   // Update activeCategory if initialCategory changes (navigation)
   useEffect(() => {
@@ -24,6 +26,11 @@ const ProductGrid: React.FC<ProductGridProps> = ({ initialCategory = 'All' }) =>
   }, [initialCategory]);
 
   useEffect(() => {
+    if (hasInitialProducts) {
+      setLoading(false);
+      return;
+    }
+
     const fetchProducts = async () => {
       const { data, error } = await supabase
         .from('products')
@@ -40,7 +47,7 @@ const ProductGrid: React.FC<ProductGridProps> = ({ initialCategory = 'All' }) =>
     };
 
     fetchProducts();
-  }, []);
+  }, [hasInitialProducts]);
 
   const filteredProducts = useMemo(() => {
     const filtered = activeCategory === 'All' 

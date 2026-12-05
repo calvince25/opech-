@@ -6,6 +6,7 @@ import ProductGrid from '@/components/ProductGrid';
 import StructuredData from '@/components/SEO/StructuredData';
 import { FALLBACK_ARTICLES } from '@/lib/knowledgeHubData';
 import { BookOpen, ArrowRight } from 'lucide-react';
+import { supabase } from '@/lib/supabase';
 
 export const metadata: Metadata = {
   title: 'Shop Premium Handbags | Handcrafted in Kenya | Mel\'s Fashion',
@@ -15,7 +16,12 @@ export const metadata: Metadata = {
   },
 };
 
-export default function ShopPage() {
+export default async function ShopPage() {
+  const { data: products } = await supabase
+    .from('products')
+    .select('*')
+    .order('created_at', { ascending: false });
+
   return (
     <>
       <StructuredData 
@@ -46,7 +52,7 @@ export default function ShopPage() {
         </div>
       </div>
 
-      <ProductGrid />
+      <ProductGrid initialProducts={products || []} />
 
       {/* Helpful Buying Guides — Internal SEO Links */}
       {(() => {

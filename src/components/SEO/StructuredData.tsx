@@ -14,10 +14,10 @@ export default function StructuredData({ type, data }: StructuredDataProps) {
       "@type": "Organization",
       "name": "Mel's Fashion",
       "url": "https://www.mellsfashion.co.ke",
-      "logo": "https://www.mellsfashion.co.ke/logo.png",
+      "logo": "https://www.mellsfashion.co.ke/logo.jpg",
       "contactPoint": {
         "@type": "ContactPoint",
-        "telephone": "+254-700-000-000",
+        "telephone": "+254740899918",
         "contactType": "customer service",
         "areaServed": "KE",
         "availableLanguage": "English"
@@ -33,10 +33,10 @@ export default function StructuredData({ type, data }: StructuredDataProps) {
       "@context": "https://schema.org",
       "@type": "LocalBusiness",
       "name": "Mel's Fashion",
-      "image": "https://www.mellsfashion.co.ke/hero.jpg",
+      "image": "https://www.mellsfashion.co.ke/blog-hero.jpg",
       "@id": "https://www.mellsfashion.co.ke",
       "url": "https://www.mellsfashion.co.ke",
-      "telephone": "+254-700-000-000",
+      "telephone": "+254740899918",
       "address": {
         "@type": "PostalAddress",
         "streetAddress": "Nairobi",
@@ -83,10 +83,10 @@ export default function StructuredData({ type, data }: StructuredDataProps) {
         "availability": data.in_stock !== false ? "https://schema.org/InStock" : "https://schema.org/OutOfStock",
         "itemCondition": "https://schema.org/NewCondition"
       },
-      "aggregateRating": data.rating ? {
+      "aggregateRating": data.rating && data.review_count ? {
         "@type": "AggregateRating",
         "ratingValue": data.rating,
-        "reviewCount": data.review_count || 10
+        "reviewCount": data.review_count
       } : undefined
     };
   } else if (type === 'BreadcrumbList') {
@@ -138,7 +138,7 @@ export default function StructuredData({ type, data }: StructuredDataProps) {
         "name": "Mel's Fashion",
         "logo": {
           "@type": "ImageObject",
-          "url": "https://www.mellsfashion.co.ke/logo.png"
+          "url": "https://www.mellsfashion.co.ke/logo.jpg"
         }
       },
       "description": data.meta_description || data.description

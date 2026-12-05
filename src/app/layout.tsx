@@ -98,6 +98,7 @@ export default function RootLayout({
         <link rel="icon" type="image/png" sizes="48x48" href="/favicon/favicon-48x48.png?v=2" />
         <link rel="apple-touch-icon" sizes="180x180" href="/favicon/apple-touch-icon.png?v=2" />
         <link rel="manifest" href="/favicon/site.webmanifest" />
+        <link rel="alternate" type="text/plain" href="/llms.txt" />
         <meta name="theme-color" content="#ffffff" />
       </head>
       <body className="antialiased font-sans">
