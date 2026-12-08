@@ -12,6 +12,7 @@ In the production Supabase project:
    - `https://www.mellsfashion.co.ke/auth?verified=1`
    - `https://www.mellsfashion.co.ke/auth/reset-password`
 4. Apply [`auth_verification_migration.sql`](./auth_verification_migration.sql) in the SQL editor.
+5. Apply [`transactional_email_migration.sql`](./transactional_email_migration.sql) in the SQL editor.
 
 The migration does not delete or recreate accounts, profiles, orders, carts, or wishlists. It restricts wishlist, persistent-cart, and customer-order reads/writes to verified sessions at the database policy layer.
 
@@ -32,7 +33,16 @@ In Supabase Authentication → SMTP Settings, use:
 - Sender email: a verified address such as `hello@mellsfashion.co.ke`
 - Sender name: `Mel's Fashion`
 
+For application-generated transactional emails, the repository sends through the Resend API using:
+
+- From: `Mells Fashion <no-reply@mellsfashion.co.ke>`
+- Reply-To: `javelinemaureen@gmail.com`
+
+The Reply-To is sent as Resend's actual `reply_to` API field, not as template text. It applies to order-received, payment-confirmed, and admin-triggered delivery-status emails. The `RESEND_API_KEY` is server-only and must be configured as a private deployment environment variable.
+
 Supabase Auth supplies the secure verification and recovery links. Do not put the Resend API key in the Next.js repository or any `NEXT_PUBLIC_` variable.
+
+Supabase Auth emails use Supabase's configured SMTP transport. Supabase's SMTP settings expose the sender identity but do not provide a per-message Reply-To field in the standard dashboard configuration. Keep the sender name and verified sender address above in Supabase SMTP; verification and password-reset links remain Supabase-managed. The application Reply-To applies wherever Resend API sends are supported.
 
 ## Existing customers
 

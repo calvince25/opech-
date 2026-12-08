@@ -375,6 +375,15 @@ export default function Admin() {
       alert(`Error updating order: ${error.message}\nIf this is a constraint error, please ensure '${newStatus}' is added to the status check constraint in your Supabase database.`);
     } else {
       setOrders(orders.map(o => o.id === orderId ? { ...o, status: newStatus } : o));
+      // Notification delivery is best-effort and never blocks the admin status update.
+      const { data: { session } } = await supabase.auth.getSession();
+      if (session?.access_token) {
+        void fetch('/api/orders/notify', {
+          method: 'POST',
+          headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+          body: JSON.stringify({ orderId, status: newStatus }),
+        }).catch((notificationError) => console.error('Delivery notification skipped:', notificationError));
+      }
     }
     setActionLoading(null);
   };

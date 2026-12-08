@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient, releaseOrderInventory, settleVerifiedOrder, verifyPaystackTransaction } from '@/lib/paystack';
+import { sendPaymentConfirmationEmail } from '@/lib/email';
 
 export async function GET(_req: Request, { params }: { params: Promise<{ reference: string }> }) {
   try {
@@ -17,6 +18,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
       return NextResponse.json({ success: false, message: 'Payment was not successful.' }, { status: 400 });
     }
     const result = await settleVerifiedOrder(supabase, transaction);
+    await sendPaymentConfirmationEmail(supabase, result.orderId).catch((error) => console.error('Payment email skipped:', error));
     return NextResponse.json({ success: true, order: result.orderId, alreadyPaid: result.alreadyPaid });
   } catch (error) {
     console.error('Paystack verification error:', error);
