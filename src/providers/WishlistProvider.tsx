@@ -21,7 +21,7 @@ type WishlistContextValue = {
 const WishlistContext = createContext<WishlistContextValue | undefined>(undefined);
 
 export function WishlistProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
+  const { user, isEmailVerified } = useAuth();
   const router = useRouter();
   const pathname = usePathname();
   const [wishlistIds, setWishlistIds] = useState<string[]>([]);
@@ -40,7 +40,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     let cancelled = false;
     const sync = async () => {
-      if (!user?.id) {
+      if (!user?.id || !isEmailVerified) {
         setWishlistIds([]);
         setLoading(false);
         return;
@@ -60,10 +60,10 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     };
     sync();
     return () => { cancelled = true; };
-  }, [user?.id]);
+  }, [user?.id, isEmailVerified]);
 
   const toggleWishlist = async (product: Product) => {
-    if (!user?.id) {
+    if (!user?.id || !isEmailVerified) {
       window.localStorage.setItem(PENDING_WISHLIST_KEY, product.id);
       window.localStorage.setItem(PENDING_WISHLIST_REDIRECT_KEY, pathname || '/shop');
       router.push(`/auth?redirect=${encodeURIComponent(pathname || '/shop')}`);
@@ -103,7 +103,7 @@ export function WishlistProvider({ children }: { children: React.ReactNode }) {
     isWishlisted: (productId: string) => wishlistIds.includes(productId),
     toggleWishlist,
     removeFromWishlist,
-  }), [wishlistIds, loading, user?.id]);
+  }), [wishlistIds, loading, user?.id, isEmailVerified]);
 
   return <WishlistContext.Provider value={value}>{children}</WishlistContext.Provider>;
 }

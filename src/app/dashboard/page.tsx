@@ -28,7 +28,12 @@ export default function DashboardPage() {
       try {
         const { data: { session } } = await supabase.auth.getSession();
         if (!session?.user) {
-          window.location.href = '/auth/login?redirect=/dashboard';
+          window.location.href = '/auth?redirect=/dashboard';
+          return;
+        }
+        if (!session.user.email_confirmed_at) {
+          await supabase.auth.signOut();
+          window.location.href = '/auth?redirect=/dashboard&verification=required';
           return;
         }
         setUser(session.user);

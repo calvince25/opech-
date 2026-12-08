@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types';
 
@@ -9,6 +9,7 @@ interface AuthContextType {
   profile: Profile | null;
   loading: boolean;
   isAdmin: boolean;
+  isEmailVerified: boolean;
 }
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
@@ -18,41 +19,70 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
 
+  const ensureProfile = useCallback(async (authUser: any) => {
+    const { data: existingProfile } = await supabase
+      .from('profiles')
+      .select('*')
+      .eq('id', authUser.id)
+      .maybeSingle();
+
+    if (existingProfile) {
+      setProfile(existingProfile);
+      return;
+    }
+
+    // Only verified users reach this path. Preserve the existing first-user
+    // admin behavior for installations that already use it.
+    const { count } = await supabase
+      .from('profiles')
+      .select('id', { count: 'exact', head: true });
+    const isFirstUser = count === 0;
+    const { data: createdProfile } = await supabase
+      .from('profiles')
+      .insert({
+        id: authUser.id,
+        email: authUser.email,
+        role: isFirstUser ? 'admin' : 'client',
+        is_approved: isFirstUser,
+      })
+      .select('*')
+      .single();
+
+    if (createdProfile) setProfile(createdProfile);
+  }, []);
+
+  const handleSession = useCallback(async (session: any) => {
+    const nextUser = session?.user ?? null;
+    setUser(nextUser);
+    setProfile(null);
+
+    if (nextUser?.email_confirmed_at) {
+      await ensureProfile(nextUser);
+    }
+    setLoading(false);
+  }, [ensureProfile]);
+
   useEffect(() => {
-    // Check active sessions and subscribe to auth changes
+    let active = true;
     supabase.auth.getSession().then(({ data: { session } }) => {
-      setUser(session?.user ?? null);
-      if (session?.user) fetchProfile(session.user.id);
-      else setLoading(false);
+      if (active) void handleSession(session);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, session) => {
-      setUser(session?.user ?? null);
-      if (session?.user) fetchProfile(session.user.id);
-      else {
-        setProfile(null);
-        setLoading(false);
-      }
+      if (active) void handleSession(session);
     });
 
-    return () => subscription.unsubscribe();
-  }, []);
+    return () => {
+      active = false;
+      subscription.unsubscribe();
+    };
+  }, [handleSession]);
 
-  const fetchProfile = async (userId: string) => {
-    const { data, error } = await supabase
-      .from('profiles')
-      .select('*')
-      .eq('id', userId)
-      .single();
-    
-    if (data) setProfile(data);
-    setLoading(false);
-  };
-
-  const isAdmin = profile?.role === 'admin';
+  const isEmailVerified = Boolean(user?.email_confirmed_at);
+  const isAdmin = isEmailVerified && profile?.role === 'admin';
 
   return (
-    <AuthContext.Provider value={{ user, profile, loading, isAdmin }}>
+    <AuthContext.Provider value={{ user, profile, loading, isAdmin, isEmailVerified }}>
       {children}
     </AuthContext.Provider>
   );
