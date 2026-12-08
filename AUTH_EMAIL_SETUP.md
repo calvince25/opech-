@@ -38,7 +38,11 @@ For application-generated transactional emails, the repository sends through the
 - From: `Mells Fashion <no-reply@mellsfashion.co.ke>`
 - Reply-To: `javelinemaureen@gmail.com`
 
-The Reply-To is sent as Resend's actual `reply_to` API field, not as template text. It applies to order-received, payment-confirmed, and admin-triggered delivery-status emails. The `RESEND_API_KEY` is server-only and must be configured as a private deployment environment variable.
+The Reply-To is sent as Resend's actual `reply_to` API field, not as template text. It applies to verified paid-order customer confirmations, administrator payment notifications, and admin-triggered delivery-status emails. The `RESEND_API_KEY` is server-only and must be configured as a private deployment environment variable.
+
+Paid-order emails are dispatched only after the server independently verifies the Paystack transaction and settles the order as `paid`. The customer email contains the order number, item names, quantities, unit prices, totals, payment status, delivery details, and an account link for registered customers. The administrator notification uses the existing `site_settings.email` value as the recipient and contains the same order and delivery details; no new recipient is invented.
+
+The `email_notifications` table records `pending`, `sent`, and `failed` states, attempt counts, error text, and the next retry time. Failed sends are not marked as sent and can be retried from the paid order row in the Admin Orders dashboard. The protected `/api/orders/email-retry` endpoint only accepts an authenticated admin session and only dispatches emails for orders with a server-side payment verification timestamp.
 
 Supabase Auth supplies the secure verification and recovery links. Do not put the Resend API key in the Next.js repository or any `NEXT_PUBLIC_` variable.
 

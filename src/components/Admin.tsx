@@ -388,6 +388,26 @@ export default function Admin() {
     setActionLoading(null);
   };
 
+  const handleRetryPaidOrderEmails = async (orderId: string) => {
+    setActionLoading(`email-${orderId}`);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Your admin session has expired. Please sign in again.');
+      const response = await fetch('/api/orders/email-retry', {
+        method: 'POST',
+        headers: { Authorization: `Bearer ${session.access_token}`, 'Content-Type': 'application/json' },
+        body: JSON.stringify({ orderId }),
+      });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.message || 'Email retry failed.');
+      alert(`Email retry completed. Customer: ${result.customerSent ? 'sent' : 'not sent'}; administrator: ${result.administratorSent ? 'sent' : 'not sent'}.`);
+    } catch (error) {
+      alert(error instanceof Error ? error.message : 'Email retry failed.');
+    } finally {
+      setActionLoading(null);
+    }
+  };
+
   const handleDeleteOrder = async (orderId: string) => {
     if (!confirm('Are you sure you want to delete this order?')) return;
     setActionLoading(orderId);
@@ -636,6 +656,16 @@ export default function Admin() {
                                   >
                                     {actionLoading === order.id ? <Loader2 className="w-3 h-3 animate-spin inline mr-1" /> : <Check className="w-3 h-3 inline mr-1" />}
                                     Mark Complete
+                                  </button>
+                                )}
+                                {(order.status === 'paid' || order.status === 'completed') && (
+                                  <button
+                                    onClick={(event) => { event.stopPropagation(); handleRetryPaidOrderEmails(order.id); }}
+                                    disabled={actionLoading === `email-${order.id}`}
+                                    className="text-xs px-2 py-1 bg-stone-100 font-bold hover:bg-stone-200 text-stone-600 rounded whitespace-nowrap disabled:opacity-50"
+                                  >
+                                    {actionLoading === `email-${order.id}` ? <Loader2 className="w-3 h-3 animate-spin inline mr-1" /> : <Mail className="w-3 h-3 inline mr-1" />}
+                                    Retry Emails
                                   </button>
                                 )}
                                 <button

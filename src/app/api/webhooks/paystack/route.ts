@@ -1,6 +1,6 @@
 import { NextResponse } from 'next/server';
 import { getAdminClient, isValidPaystackSignature, releaseOrderInventory, settleVerifiedOrder, type PaystackTransaction } from '@/lib/paystack';
-import { sendPaymentConfirmationEmail } from '@/lib/email';
+import { sendPaidOrderEmails } from '@/lib/email';
 
 export async function POST(req: Request) {
   try {
@@ -14,7 +14,7 @@ export async function POST(req: Request) {
     const supabase = getAdminClient();
     if (event.event === 'charge.success') {
       const result = await settleVerifiedOrder(supabase, event.data);
-      await sendPaymentConfirmationEmail(supabase, result.orderId).catch((error) => console.error('Payment email skipped:', error));
+      await sendPaidOrderEmails(supabase, result.orderId).catch((error) => console.error('Paid-order emails skipped:', error));
     }
     else if (event.event === 'charge.failed' || event.event === 'charge.cancelled') {
       const orderId = event.data.metadata?.order_id;

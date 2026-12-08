@@ -1,6 +1,5 @@
 import { NextResponse } from 'next/server';
 import { amountInSmallestUnit, createPaymentReference, getAdminClient, getPaystackSecretKey } from '@/lib/paystack';
-import { sendOrderConfirmationEmail } from '@/lib/email';
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mellsfashion.co.ke';
 
@@ -82,8 +81,6 @@ export async function POST(req: Request) {
       await supabase.from('orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
       return NextResponse.json({ message: paystackData.message || 'Paystack could not initialize the payment.' }, { status: 502 });
     }
-    // Email failure must never prevent a valid customer from paying.
-    await sendOrderConfirmationEmail(supabase, order.id).catch((error) => console.error('Order email skipped:', error));
     return NextResponse.json({ authorization_url: paystackData.data.authorization_url, reference: paymentReference });
   } catch (error) {
     console.error('Paystack initialization error:', error);
