@@ -7,70 +7,35 @@ const Hero: React.FC = () => {
   const handleNavClick = (e: React.MouseEvent<HTMLAnchorElement>, targetId: string) => {
     e.preventDefault();
     const element = document.getElementById(targetId);
-    if (element) {
-      // Manual scroll calculation to account for fixed header
-      const headerOffset = 85;
-      const elementPosition = element.getBoundingClientRect().top;
-      const offsetPosition = elementPosition + window.scrollY - headerOffset;
-
-      window.scrollTo({
-        top: offsetPosition,
-        behavior: "smooth"
-      });
-      
-      // Update URL hash without jumping, safely ignoring errors in sandboxed environments
-      try {
-        window.history.pushState(null, '', `#${targetId}`);
-      } catch (err) {
-        // Ignore SecurityError in restricted environments
-      }
-    }
+    if (!element) return;
+    window.scrollTo({ top: element.getBoundingClientRect().top + window.scrollY - 88, behavior: 'smooth' });
+    try { window.history.pushState(null, '', `#${targetId}`); } catch { /* restricted browsers may reject history updates */ }
   };
 
   return (
-    <section className="relative w-full h-screen min-h-[800px] overflow-hidden bg-stone-200">
-      
-      {/* Background Image - Nairobi/Fashion Vibe */}
-      <div className="absolute inset-0 w-full h-full">
-        <Image 
-            src="https://www.shutterstock.com/image-photo/set-stylish-female-clothes-accessories-600nw-2696516961.jpg" 
-            alt="Premium leather bag" 
-            fill
-            priority
-            className="object-cover grayscale contrast-[0.7] brightness-[0.95] animate-[pulse_15s_ease-in-out_infinite_alternate]"
-        />
-        {/* Warmer Overlay for Richness */}
-        <div className="absolute inset-0 bg-stone-900/40 mix-blend-multiply"></div>
-        {/* Deep Tone for Shadow Depth */}
-        <div className="absolute inset-0 bg-stone-950/20"></div>
-      </div>
-
-      {/* Content */}
-      <div className="relative z-10 h-full flex flex-col justify-center items-start text-left md:items-center md:text-center px-6">
-        <div className="animate-fade-in-up w-full md:w-auto">
-          <h1 className="text-6xl md:text-8xl lg:text-9xl font-serif font-normal text-white tracking-tight mb-8 drop-shadow-sm">
-            Mel's <span className="italic text-stone-100">Fashion.</span>
+    <section className="relative overflow-hidden border-b border-[#ded8cf] bg-[#eee8de] pt-20">
+      <div className="mx-auto grid min-h-[680px] max-w-[1800px] grid-cols-1 lg:grid-cols-[0.9fr_1.1fr]">
+        <div className="relative z-10 flex flex-col justify-center px-7 py-20 sm:px-12 lg:px-20 xl:px-28">
+          <p className="eyebrow mb-8">Nairobi · Kenya · Est. 2018</p>
+          <h1 className="max-w-xl text-6xl font-normal leading-[.92] tracking-[-.04em] text-[#231f1b] sm:text-7xl lg:text-[7.25rem]">
+            Carry the <em className="text-[#a8644e]">extraordinary.</em>
           </h1>
-          <p className="max-w-lg mx-0 md:mx-auto text-lg md:text-xl text-white/90 font-light leading-relaxed mb-12 text-shadow-sm">
-            Experience the finest <span className="font-medium text-white italic">Premium Handbags Kenya</span> has to offer. 
-            Handcrafted in Nairobi with artisanal excellence and timeless design.
+          <p className="mt-8 max-w-md text-base font-light leading-7 text-[#655c54] sm:text-lg">
+            Handcrafted leather handbags designed in Nairobi for the woman who collects beautiful, useful things.
           </p>
-          
-          <a 
-            href="#products" 
-            onClick={(e) => handleNavClick(e, 'products')}
-            className="group relative px-10 py-5 bg-stone-50 text-stone-950 rounded-full text-[10px] font-bold uppercase tracking-[0.3em] hover:bg-white transition-all duration-700 shadow-2xl hover:shadow-white/10 inline-block"
-          >
-            <span className="relative z-10">View Collection</span>
-          </a>
+          <div className="mt-10 flex flex-wrap items-center gap-5">
+            <a href="#products" onClick={(e) => handleNavClick(e, 'products')} className="btn-premium">Explore the collection</a>
+            <a href="/about" className="border-b border-[#231f1b] pb-1 text-[10px] font-semibold uppercase tracking-[.25em] text-[#231f1b] transition-colors hover:text-[#a8644e]">Our atelier</a>
+          </div>
+          <div className="mt-20 flex gap-10 border-t border-[#d4c9bc] pt-5 text-[10px] uppercase tracking-[.2em] text-[#817970]">
+            <span>Small-batch craft</span><span>Nationwide delivery</span>
+          </div>
         </div>
-      </div>
-
-      {/* Scroll Indicator */}
-      <div className="absolute bottom-12 left-1/2 -translate-x-1/2 animate-bounce text-white/50">
-        <svg className="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-          <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={1} d="M19 14l-7 7m0 0l-7-7m7 7V3" />
-        </svg>
+        <div className="relative min-h-[520px] overflow-hidden lg:min-h-0">
+          <Image src="/blog-hero.jpg" alt="Premium leather bag and considered fashion accessories" fill priority sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover object-center saturate-[.75]" />
+          <div className="absolute inset-0 bg-[#5a4035]/10 mix-blend-multiply" />
+          <div className="absolute bottom-8 left-8 border border-white/60 px-5 py-3 text-[9px] uppercase tracking-[.25em] text-white backdrop-blur-sm">The Mells edit / 01</div>
+        </div>
       </div>
     </section>
   );

@@ -1,101 +1,26 @@
 @import "tailwindcss";
 @config "../../tailwind.config.ts";
 
-:root {
-  --background: #F5F2EB;
-  --foreground: #2C2A26;
-}
-
-
-
-html {
-  scroll-behavior: smooth;
-  scroll-padding-top: 80px;
-}
-
-body {
-  font-family: var(--font-inter);
-  background: var(--background);
-  color: var(--foreground);
-  -webkit-font-smoothing: antialiased;
-  -moz-osx-font-smoothing: grayscale;
-}
-
-h1, h2, h3, h4, .font-serif {
-  font-family: var(--font-playfair);
-}
-
-.no-scrollbar::-webkit-scrollbar {
-  display: none;
-}
-.no-scrollbar {
-  -ms-overflow-style: none;
-  scrollbar-width: none;
-}
-
-/* Premium Component Classes */
+:root { --background:#f7f4ee; --foreground:#231f1b; --ivory:#f7f4ee; --paper:#fcfaf6; --espresso:#231f1b; --muted:#817970; --line:#ded8cf; --clay:#a8644e; --sage:#69766c; }
+html { scroll-behavior:smooth; scroll-padding-top:92px; }
+body { font-family:var(--font-inter); background:var(--background); color:var(--foreground); -webkit-font-smoothing:antialiased; -moz-osx-font-smoothing:grayscale; }
+h1,h2,h3,h4,.font-serif { font-family:var(--font-playfair); }
+.no-scrollbar::-webkit-scrollbar { display:none; }
+.no-scrollbar { -ms-overflow-style:none; scrollbar-width:none; }
 @layer components {
-  .btn-premium {
-    @apply inline-block px-10 py-5 bg-stone-950 text-stone-50 text-[10px] font-bold uppercase tracking-[0.3em] transition-all duration-700 hover:bg-transparent hover:text-stone-950 border border-stone-950;
-  }
+  .btn-premium { @apply inline-flex items-center justify-center border border-[#231f1b] bg-[#231f1b] px-7 py-4 text-[10px] font-semibold uppercase tracking-[0.28em] text-[#fcfaf6] transition-all duration-300 hover:bg-transparent hover:text-[#231f1b]; }
+  .eyebrow { @apply text-[10px] font-semibold uppercase tracking-[0.28em] text-[#a8644e]; }
+  .hairline { @apply border-[#ded8cf]; }
 }
-
-/* Custom Overrides */
-input, select, textarea {
-  @apply bg-transparent border-b border-stone-200 py-3 outline-none focus:border-stone-950 transition-colors;
-}
-
-button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible {
-  outline: 3px solid #1c1917;
-  outline-offset: 3px;
-}
-
-/* Article Content Formatting (Mel's Fashion Journal) */
-.article-content p {
-  margin-bottom: 2rem;
-}
-
-.article-content h2, .article-content h3 {
-  font-family: var(--font-playfair);
-  color: #1c1917;
-  margin-top: 3.5rem;
-  margin-bottom: 1.5rem;
-  line-height: 1.2;
-}
-
-.article-content h2 {
-  font-size: 2.25rem;
-}
-
-.article-content h3 {
-  font-size: 1.75rem;
-  margin-top: 2.5rem;
-}
-
-.article-content ul, .article-content ol {
-  margin: 2rem 0;
-  padding-left: 1.5rem;
-}
-
-.article-content li {
-  margin-bottom: 0.75rem;
-  list-style-type: disc;
-}
-
-.article-content blockquote {
-  font-family: var(--font-playfair);
-  font-style: italic;
-  font-size: 1.5rem;
-  border-left: 4px solid #1c1917;
-  padding-left: 2rem;
-  margin: 4rem 0;
-  color: #444;
-}
-
-.article-content img {
-  max-width: 100%;
-  height: auto;
-  border-radius: 0.75rem;
-  margin: 3rem auto;
-  display: block;
-}
+input,select,textarea { @apply bg-transparent border-b border-[#ded8cf] py-3 outline-none transition-colors focus:border-[#231f1b]; }
+button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible { outline:2px solid #a8644e; outline-offset:4px; }
+button, button * { border-radius:0 !important; }
+a[class*="rounded"][class*="tracking"], a[class*="rounded"][class*="px-"], a[class*="rounded"][class*="py-"] { border-radius:0 !important; }
+.article-content p { margin-bottom:2rem; }
+.article-content h2,.article-content h3 { font-family:var(--font-playfair); color:#231f1b; margin-top:3.5rem; margin-bottom:1.5rem; line-height:1.2; }
+.article-content h2 { font-size:2.25rem; }
+.article-content h3 { font-size:1.75rem; margin-top:2.5rem; }
+.article-content ul,.article-content ol { margin:2rem 0; padding-left:1.5rem; }
+.article-content li { margin-bottom:.75rem; list-style-type:disc; }
+.article-content blockquote { font-family:var(--font-playfair); font-style:italic; font-size:1.5rem; border-left:2px solid #a8644e; padding-left:2rem; margin:4rem 0; color:#5a514a; }
+.article-content img { max-width:100%; height:auto; border-radius:.25rem; margin:3rem auto; display:block; }
