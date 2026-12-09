@@ -20,6 +20,7 @@ export default function Admin() {
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [uploadLoading, setUploadLoading] = useState(false);
+  const [variantUploadLoading, setVariantUploadLoading] = useState<number | null>(null);
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
@@ -263,6 +264,24 @@ export default function Admin() {
         setImagePreview(reader.result as string);
       };
       reader.readAsDataURL(file);
+    }
+  };
+
+  const handleVariantFileChange = async (index: number, e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    try {
+      setVariantUploadLoading(index);
+      const imageUrl = await uploadFile(file, 'products');
+      setProductForm((current) => ({
+        ...current,
+        variants: (current.variants || []).map((variant, variantIndex) => variantIndex === index ? { ...variant, image_url: imageUrl } : variant),
+      }));
+    } catch (error: any) {
+      setProductSaveMessage({ type: 'error', text: `Colour image upload failed: ${error.message || 'Unknown error'}` });
+    } finally {
+      setVariantUploadLoading(null);
+      e.target.value = '';
     }
   };
 
@@ -847,7 +866,7 @@ export default function Admin() {
                   </div>
                   <div className="space-y-4 border border-stone-200 p-5 bg-stone-50">
                     <div className="flex items-center justify-between"><div><label className="text-xs font-bold uppercase tracking-widest">Colour variations</label><p className="text-[10px] text-stone-400 mt-1">Use this only when the same product is available in more than one colour.</p></div><button type="button" onClick={() => setProductForm({ ...productForm, variants: [...(productForm.variants || []), { id: crypto.randomUUID(), name: '', color: '#b7aa9a', image_url: '', stock_quantity: 0, reserved_quantity: 0 }] })} className="border border-stone-900 px-3 py-2 text-[10px] font-bold uppercase tracking-widest">Add colour</button></div>
-                    {(productForm.variants || []).map((variant: any, index: number) => <div key={variant.id || index} className="grid grid-cols-1 md:grid-cols-[1fr_120px_120px_auto] gap-3 items-end"><div><label className="text-[10px] font-bold uppercase tracking-widest">Name</label><input required value={variant.name || ''} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, name: e.target.value } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" placeholder="Cognac" /></div><div><label className="text-[10px] font-bold uppercase tracking-widest">Colour</label><input type="color" value={variant.color || '#b7aa9a'} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, color: e.target.value } : item) })} className="w-full h-10 bg-white border border-stone-200" /></div><div><label className="text-[10px] font-bold uppercase tracking-widest">Stock</label><input type="number" min="0" value={variant.stock_quantity ?? 0} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, stock_quantity: Number(e.target.value) } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" /></div><button type="button" onClick={() => setProductForm({ ...productForm, variants: (productForm.variants || []).filter((_: any, i: number) => i !== index) })} className="h-10 border border-red-200 text-red-700 px-3 text-[10px] font-bold uppercase">Remove</button><div className="md:col-span-4"><label className="text-[10px] font-bold uppercase tracking-widest">Separate image URL</label><input required value={variant.image_url || ''} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, image_url: e.target.value } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" placeholder="Supabase Storage image URL" /></div></div>)}
+                    {(productForm.variants || []).map((variant: any, index: number) => <div key={variant.id || index} className="border border-stone-200 bg-white p-4 space-y-4"><div className="grid grid-cols-1 md:grid-cols-[1fr_120px_120px_auto] gap-3 items-end"><div><label className="text-[10px] font-bold uppercase tracking-widest">Name</label><input required value={variant.name || ''} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, name: e.target.value } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" placeholder="Cognac" /></div><div><label className="text-[10px] font-bold uppercase tracking-widest">Colour</label><input type="color" value={variant.color || '#b7aa9a'} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, color: e.target.value } : item) })} className="w-full h-10 bg-white border border-stone-200" /></div><div><label className="text-[10px] font-bold uppercase tracking-widest">Stock</label><input type="number" min="0" value={variant.stock_quantity ?? 0} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, stock_quantity: Number(e.target.value) } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" /></div><button type="button" onClick={() => setProductForm({ ...productForm, variants: (productForm.variants || []).filter((_: any, i: number) => i !== index) })} className="h-10 border border-red-200 text-red-700 px-3 text-[10px] font-bold uppercase">Remove</button></div><div className="flex items-center gap-4">{variant.image_url ? <div className="relative h-24 w-24 overflow-hidden border border-stone-200 bg-stone-100"><img src={variant.image_url} alt={`${variant.name || 'Colour'} preview`} className="h-full w-full object-contain" /><button type="button" onClick={() => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, image_url: '' } : item) })} className="absolute right-1 top-1 bg-white p-1 text-red-600 shadow" aria-label={`Remove ${variant.name || 'colour'} image`}><Trash2 className="h-3 w-3" /></button></div> : <div className="flex h-24 w-24 items-center justify-center border-2 border-dashed border-stone-200 bg-stone-50"><Plus className="h-6 w-6 text-stone-300" /></div>}<div className="relative group"><input required={!variant.image_url} type="file" accept="image/*" onChange={(e) => void handleVariantFileChange(index, e)} className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0" /><div className="border border-stone-900 px-4 py-3 text-center text-[10px] font-bold uppercase tracking-widest">{variantUploadLoading === index ? 'Uploading...' : variant.image_url ? 'Replace colour image' : 'Select image from device'}</div></div><p className="text-[10px] text-stone-400">JPG or PNG, up to 5MB. Stored in Supabase Storage.</p></div></div>)}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase tracking-widest">Tagline</label>
