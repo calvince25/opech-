@@ -32,7 +32,7 @@ const Hero: React.FC = () => {
           </div>
         </div>
         <div className="relative min-h-[520px] overflow-hidden lg:min-h-0">
-          <Image src="/mells-hero.jpg" alt="Luxury leather handbag styled in warm architectural light" fill priority sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover object-center saturate-[.75]" />
+          <Image src="/mells-hero.jpg" alt="Luxury leather handbag styled in warm architectural light" fill priority unoptimized sizes="(max-width: 1024px) 100vw, 60vw" className="object-cover object-center saturate-[.75]" />
           <div className="absolute inset-0 bg-[#5a4035]/10 mix-blend-multiply" />
           <div className="absolute bottom-8 left-8 border border-white/60 px-5 py-3 text-[9px] uppercase tracking-[.25em] text-white backdrop-blur-sm">The Mells edit / 01</div>
         </div>
