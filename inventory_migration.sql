@@ -65,7 +65,7 @@ AS $$
 DECLARE
   item JSONB;
   product_row RECORD;
-  product_id UUID;
+  v_product_id UUID;
   requested_quantity INTEGER;
   available_quantity INTEGER;
 BEGIN
@@ -84,16 +84,16 @@ BEGIN
   -- Row locks serialize competing buyers for the same last unit.
   FOR item IN SELECT value FROM jsonb_array_elements(p_items)
   LOOP
-    product_id := (item->>'id')::UUID;
+    v_product_id := (item->>'id')::UUID;
     requested_quantity := (item->>'quantity')::INTEGER;
-    IF product_id IS NULL OR requested_quantity IS NULL OR requested_quantity <= 0 THEN
+    IF v_product_id IS NULL OR requested_quantity IS NULL OR requested_quantity <= 0 THEN
       RAISE EXCEPTION 'Invalid inventory item';
     END IF;
 
-    SELECT id, stock_quantity, reserved_quantity
+      SELECT id, stock_quantity, reserved_quantity
       INTO product_row
       FROM products
-      WHERE id = product_id
+      WHERE products.id = v_product_id
       FOR UPDATE;
 
     IF NOT FOUND THEN
@@ -105,15 +105,15 @@ BEGIN
     IF product_row.stock_quantity IS NOT NULL THEN
       available_quantity := product_row.stock_quantity - product_row.reserved_quantity;
       IF available_quantity < requested_quantity THEN
-        RAISE EXCEPTION 'OUT_OF_STOCK:%:%', product_id, available_quantity;
+        RAISE EXCEPTION 'OUT_OF_STOCK:%:%', v_product_id, available_quantity;
       END IF;
 
       UPDATE products
       SET reserved_quantity = reserved_quantity + requested_quantity
-      WHERE id = product_id;
+      WHERE products.id = v_product_id;
 
       INSERT INTO inventory_reservations (order_id, product_id, quantity, expires_at)
-      VALUES (p_order_id, product_id, requested_quantity, p_expires_at)
+      VALUES (p_order_id, v_product_id, requested_quantity, p_expires_at)
       ON CONFLICT (order_id, product_id) DO NOTHING;
     END IF;
   END LOOP;
