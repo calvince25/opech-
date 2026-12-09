@@ -3,6 +3,11 @@ import { amountInSmallestUnit, createPaymentReference, getAdminClient, getPaysta
 
 const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mellsfashion.co.ke';
 
+function inventorySetupError(error: { code?: string; message?: string } | null | undefined) {
+  const message = error?.message || '';
+  return error?.code === 'PGRST202' || error?.code === '42P01' || /reserve_order_inventory|release_expired_inventory|inventory_reservations|relation .* does not exist|could not find the function/i.test(message);
+}
+
 export async function POST(req: Request) {
   let orderId: string | null = null;
   const supabase = getAdminClient();
@@ -25,7 +30,11 @@ export async function POST(req: Request) {
     const quantities = new Map<string, number>();
     for (const item of items as Array<{ id: string; quantity: number }>) quantities.set(item.id, (quantities.get(item.id) || 0) + item.quantity);
     const productIds = [...quantities.keys()];
-    await supabase.rpc('release_expired_inventory');
+    const { error: expiryError } = await supabase.rpc('release_expired_inventory');
+    if (expiryError && inventorySetupError(expiryError)) {
+      console.error('Inventory migration is not installed:', expiryError);
+      return NextResponse.json({ message: 'Checkout inventory is not configured. Please apply inventory_migration.sql to the production Supabase project.' }, { status: 503 });
+    }
 
     const { data: products, error: productError } = await supabase
       .from('products')
@@ -67,7 +76,11 @@ export async function POST(req: Request) {
       p_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     });
     if (reservationError) {
+      console.error('Inventory reservation failed:', reservationError);
       await supabase.from('orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
+      if (inventorySetupError(reservationError)) {
+        return NextResponse.json({ message: 'Checkout inventory is not configured. Please apply inventory_migration.sql to the production Supabase project.' }, { status: 503 });
+      }
       return NextResponse.json({ message: reservationError.message.includes('OUT_OF_STOCK') ? 'One or more items are no longer available.' : 'Unable to reserve your items. Please try again.' }, { status: 409 });
     }
 
