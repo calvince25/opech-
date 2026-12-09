@@ -5,7 +5,7 @@ const siteUrl = process.env.NEXT_PUBLIC_SITE_URL || 'https://www.mellsfashion.co
 
 function inventorySetupError(error: { code?: string; message?: string } | null | undefined) {
   const message = error?.message || '';
-  return error?.code === 'PGRST202' || error?.code === '42P01' || /reserve_order_inventory|release_expired_inventory|inventory_reservations|relation .* does not exist|could not find the function/i.test(message);
+  return ['PGRST202', '42P01', '42883', '42501'].includes(error?.code || '') || /reserve_order_inventory|release_expired_inventory|inventory_reservations|relation .* does not exist|could not find the function|permission denied/i.test(message);
 }
 
 export async function POST(req: Request) {

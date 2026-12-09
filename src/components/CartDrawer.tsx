@@ -22,6 +22,12 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
     counts[item.id] = (counts[item.id] || 0) + 1;
     return counts;
   }, {});
+  const groupedItems = items.reduce<Array<{ item: Product; quantity: number; firstIndex: number }>>((groups, item, index) => {
+    const existing = groups.find((group) => group.item.id === item.id);
+    if (existing) existing.quantity += 1;
+    else groups.push({ item, quantity: 1, firstIndex: index });
+    return groups;
+  }, []);
   const stockIssues = items.filter(item => {
     const available = item.stock_quantity == null ? null : Math.max(0, item.stock_quantity - (item.reserved_quantity || 0));
     return available != null && (available <= 0 || (quantities[item.id] || 0) > available);
@@ -87,8 +93,8 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
               </button>
             </div>
           ) : (
-            items.map((item, idx) => (
-              <div key={`${item.id}-${idx}`} className="flex gap-5 group">
+            groupedItems.map(({ item, quantity, firstIndex }) => (
+              <div key={item.id} className="flex gap-5 group">
                 <div className="relative w-20 h-24 bg-stone-100 flex-shrink-0 overflow-hidden rounded-lg">
                   <ProductImage
                     src={item.image_url}
@@ -120,10 +126,10 @@ const CartDrawer: React.FC<CartDrawerProps> = ({ isOpen, onClose, items, onRemov
                     })()}
                   </div>
                   <div className="flex items-center gap-3">
-                    <button onClick={() => onRemoveItem(idx)} className="w-11 h-11 rounded-full border-2 border-stone-500 bg-white text-stone-950 text-xl leading-none hover:bg-stone-900 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/25" aria-label={`Decrease quantity of ${item.name}`}>−</button>
-                    <span className="min-w-8 text-center text-base font-bold text-stone-950" aria-label={`${quantities[item.id] || 1} in cart`}>{quantities[item.id] || 1}</span>
+                    <button onClick={() => onRemoveItem(firstIndex)} className="w-11 h-11 rounded-full border-2 border-stone-500 bg-white text-stone-950 text-xl leading-none hover:bg-stone-900 hover:text-white transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/25" aria-label={`Decrease quantity of ${item.name}`}>−</button>
+                    <span className="min-w-8 text-center text-base font-bold text-stone-950" aria-label={`${quantity} in cart`}>{quantity}</span>
                     <button onClick={() => onAddItem(item)} disabled={item.stock_quantity != null && (quantities[item.id] || 0) >= Math.max(0, item.stock_quantity - (item.reserved_quantity || 0))} className="w-11 h-11 rounded-full border-2 border-stone-500 bg-white text-stone-950 text-xl leading-none hover:bg-stone-900 hover:text-white transition-colors disabled:opacity-40 disabled:cursor-not-allowed focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-stone-900/25" aria-label={`Increase quantity of ${item.name}`}>+</button>
-                    <button onClick={() => onRemoveItem(idx)} className="ml-auto min-h-11 px-3 text-sm font-bold uppercase tracking-widest text-stone-800 underline underline-offset-4 hover:text-red-700 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-700/25" aria-label={`Remove one ${item.name} from cart`}>Remove</button>
+                    <button onClick={() => onRemoveItem(firstIndex)} className="ml-auto min-h-11 px-3 text-sm font-bold uppercase tracking-widest text-stone-800 underline underline-offset-4 hover:text-red-700 transition-colors focus-visible:outline-none focus-visible:ring-4 focus-visible:ring-red-700/25" aria-label={`Remove one ${item.name} from cart`}>Remove</button>
                   </div>
                 </div>
               </div>

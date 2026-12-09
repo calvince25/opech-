@@ -32,6 +32,23 @@ CREATE INDEX IF NOT EXISTS inventory_reservations_order_idx
 
 ALTER TABLE inventory_reservations ENABLE ROW LEVEL SECURITY;
 DROP POLICY IF EXISTS "Admins can manage inventory reservations" ON inventory_reservations;
+
+-- Keep this migration independently runnable. The base schema normally creates
+-- this helper, but production projects may apply feature migrations separately.
+CREATE OR REPLACE FUNCTION public.check_is_admin()
+RETURNS BOOLEAN
+LANGUAGE plpgsql
+SECURITY DEFINER
+SET search_path = public
+AS $$
+BEGIN
+  RETURN EXISTS (
+    SELECT 1 FROM profiles
+    WHERE id = auth.uid() AND role = 'admin'
+  );
+END;
+$$;
+
 CREATE POLICY "Admins can manage inventory reservations"
   ON inventory_reservations FOR ALL USING (public.check_is_admin());
 
