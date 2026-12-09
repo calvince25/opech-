@@ -13,6 +13,9 @@ import HomepageSEOContent from '@/components/HomepageSEOContent';
 import { supabase } from '@/lib/supabase';
 import ProductImage from '@/components/ProductImage';
 
+export const dynamic = 'force-dynamic';
+
+
 export const metadata: Metadata = {
   title: "Mel's Fashion | Premium Handbags Nairobi | Handcrafted in Kenya",
   description: "Mel's Fashion specializes in premium, handcrafted genuine leather handbags in Nairobi, Kenya. Explore our exclusive collection of luxury totes, clutches, and crossbody bags.",

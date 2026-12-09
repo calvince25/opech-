@@ -3,6 +3,9 @@ import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import LandingPageTemplate from '@/components/LandingPageTemplate';
 
+export const dynamic = 'force-dynamic';
+
+
 export const metadata: Metadata = {
   title: "Leather Bags Nairobi | Premium Handcrafted Leather Bags",
   description: "Handcrafted genuine leather bags in Nairobi, Kenya. Discover premium artisan totes, clutches, and crossbody bags at Mel's Fashion. Local delivery.",

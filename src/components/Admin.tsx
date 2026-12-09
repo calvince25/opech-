@@ -1,11 +1,13 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
+import { useRouter } from 'next/navigation';
 import { LayoutDashboard, ShoppingBag, Users, Settings, Plus, Search, MoreVertical, TrendingUp, Package, DollarSign, Star, FileText, Check, X, Loader2, Mail, Trash2, Edit2, Shield, ShieldCheck, ShieldAlert, Menu, Bold, Heading2, Heading3, List, Link2, Type, Printer, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadFile } from '../lib/storage';
 import { Profile, BlogPost, Review, ContactMessage, Product, SiteSettings } from '../types';
 
 export default function Admin() {
+  const router = useRouter();
   const [activeTab, setActiveTab] = useState('dashboard');
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
@@ -21,6 +23,7 @@ export default function Admin() {
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
   const [imagePreview, setImagePreview] = useState<string | null>(null);
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
+  const [productSaveMessage, setProductSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const blogContentRef = useRef<HTMLTextAreaElement>(null);
 
   useEffect(() => {
@@ -238,6 +241,7 @@ export default function Admin() {
   });
 
   const handleOpenProductModal = (product?: Product) => {
+    setProductSaveMessage(null);
     if (product) {
       setEditingProduct(product);
       setProductForm(product);
@@ -265,6 +269,7 @@ export default function Admin() {
   const handleSaveProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     setActionLoading('save-product');
+    setProductSaveMessage(null);
     
     try {
       let finalImageUrl = productForm.image_url;
@@ -282,7 +287,21 @@ export default function Admin() {
         return;
       }
 
-      const submissionData = { ...productForm, image_url: finalImageUrl };
+      const submissionData = {
+        name: productForm.name,
+        tagline: productForm.tagline,
+        description: productForm.description,
+        long_description: productForm.long_description,
+        price: Number(productForm.price),
+        stock_quantity: productForm.stock_quantity,
+        category: productForm.category,
+        image_url: finalImageUrl,
+        gallery: productForm.gallery || [],
+        features: productForm.features || [],
+      };
+      if (!Number.isFinite(submissionData.price) || submissionData.price < 0) {
+        throw new Error('Price must be a nonnegative number.');
+      }
       if (productForm.stock_quantity != null && (!Number.isInteger(Number(productForm.stock_quantity)) || Number(productForm.stock_quantity) < 0)) {
         throw new Error('Stock quantity must be a nonnegative whole number.');
       }
@@ -291,18 +310,30 @@ export default function Admin() {
       }
 
       if (editingProduct) {
-        const { error } = await supabase.from('products').update(submissionData).eq('id', editingProduct.id);
-        if (error) throw error;
+        const { data: { session } } = await supabase.auth.getSession();
+        const response = await fetch(`/api/admin/products/${editingProduct.id}`, {
+          method: 'PATCH',
+          headers: {
+            'Content-Type': 'application/json',
+            ...(session?.access_token ? { Authorization: `Bearer ${session.access_token}` } : {}),
+          },
+          body: JSON.stringify(submissionData),
+        });
+        const result = await response.json();
+        if (!response.ok || !result.product) throw new Error(result.message || 'Unable to save product.');
+        setProducts((current) => current.map((product) => product.id === editingProduct.id ? result.product : product));
         setShowProductModal(false);
-        fetchData();
+        setProductSaveMessage({ type: 'success', text: `Product saved successfully at KES ${Number(result.product.price).toLocaleString()}.` });
+        router.refresh();
       } else {
         const { error } = await supabase.from('products').insert(submissionData);
         if (error) throw error;
         setShowProductModal(false);
         fetchData();
+        setProductSaveMessage({ type: 'success', text: 'Product created successfully.' });
       }
     } catch (err: any) {
-      alert(`Error saving product: ${err.message || 'Unknown error'}`);
+      setProductSaveMessage({ type: 'error', text: `Error saving product: ${err.message || 'Unknown error'}` });
     } finally {
       setActionLoading(null);
       setUploadLoading(false);
@@ -576,6 +607,15 @@ export default function Admin() {
             )}
           </div>
         </header>
+
+        {productSaveMessage && (
+          <div
+            role={productSaveMessage.type === 'error' ? 'alert' : 'status'}
+            className={`mb-8 rounded-xl border px-5 py-4 text-sm font-semibold ${productSaveMessage.type === 'error' ? 'border-red-200 bg-red-50 text-red-800' : 'border-emerald-200 bg-emerald-50 text-emerald-800'}`}
+          >
+            {productSaveMessage.text}
+          </div>
+        )}
 
         {activeTab === 'dashboard' && (
           <div className="space-y-12">

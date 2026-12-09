@@ -45,6 +45,9 @@ const CATEGORY_MAP: Record<string, { name: string, title: string, desc: string }
   }
 };
 
+export const dynamic = 'force-dynamic';
+
+
 export async function generateMetadata(
   { params }: Props
 ): Promise<Metadata> {

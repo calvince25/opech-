@@ -3,6 +3,9 @@ import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import LandingPageTemplate from '@/components/LandingPageTemplate';
 
+export const dynamic = 'force-dynamic';
+
+
 export const metadata: Metadata = {
   title: "Womens Handbags Kenya | Handcrafted Leather Bags",
   description: "Discover beautiful, handcrafted womens handbags in Kenya at Mel's Fashion. Explore our range of premium totes, crossbody bags, and clutches. Nairobi delivery.",

@@ -10,7 +10,7 @@ import { useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabase';
 
 export default function CheckoutPage() {
-  const { cartItems, clearCart } = useCart();
+  const { cartItems, clearCart, refreshCartPrices } = useCart();
   const { user } = useAuth();
   const router = useRouter();
 
@@ -29,6 +29,10 @@ export default function CheckoutPage() {
     address: '',
     city: 'Nairobi',
   });
+
+  useEffect(() => {
+    void refreshCartPrices();
+  }, [refreshCartPrices]);
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price, 0);
   const quantities = cartItems.reduce<Record<string, number>>((counts, item) => {

@@ -3,6 +3,9 @@ import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import LandingPageTemplate from '@/components/LandingPageTemplate';
 
+export const dynamic = 'force-dynamic';
+
+
 export const metadata: Metadata = {
   title: "Tote Bags Nairobi | Handcrafted Premium Leather Totes",
   description: "Explore elegant, high-capacity handcrafted leather tote bags in Nairobi, Kenya at Mel's Fashion. Perfect for work, travel, and style. Local delivery.",

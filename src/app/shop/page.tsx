@@ -8,6 +8,9 @@ import { FALLBACK_ARTICLES } from '@/lib/knowledgeHubData';
 import { BookOpen, ArrowRight } from 'lucide-react';
 import { supabase } from '@/lib/supabase';
 
+export const dynamic = 'force-dynamic';
+
+
 export const metadata: Metadata = {
   title: 'Shop Premium Handbags | Handcrafted in Kenya | Mel\'s Fashion',
   description: 'Explore the full collection of Mel\'s Fashion handcrafted handbags. From luxury leather totes to elegant clutches, find your perfect accessory made in Nairobi.',

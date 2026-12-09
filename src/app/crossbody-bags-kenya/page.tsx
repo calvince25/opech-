@@ -3,6 +3,9 @@ import { Metadata } from 'next';
 import { supabase } from '@/lib/supabase';
 import LandingPageTemplate from '@/components/LandingPageTemplate';
 
+export const dynamic = 'force-dynamic';
+
+
 export const metadata: Metadata = {
   title: "Crossbody Bags Kenya | Handcrafted Leather Crossbody Bags",
   description: "Discover elegant, hands-free handcrafted leather crossbody bags in Kenya at Mel's Fashion. Perfect for travel, weekends, and premium style. Nairobi delivery.",

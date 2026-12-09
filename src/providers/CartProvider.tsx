@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useEffect, useRef, useState } from 'react';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
 import { Product } from '../types';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from './AuthProvider';
@@ -10,6 +10,7 @@ type CartContextType = {
   addToCart: (product: Product) => void;
   removeFromCart: (index: number) => void;
   clearCart: () => void;
+  refreshCartPrices: () => Promise<void>;
   isCartOpen: boolean;
   setIsCartOpen: (isOpen: boolean) => void;
 };
@@ -41,6 +42,15 @@ function capItems(items: Product[]) {
   return output;
 }
 
+function productsDiffer(current: Product[], latest: Product[]) {
+  return current.length !== latest.length || current.some((item, index) => {
+    const next = latest[index];
+    return !next || item.id !== next.id || item.price !== next.price || item.name !== next.name ||
+      item.image_url !== next.image_url || item.stock_quantity !== next.stock_quantity ||
+      item.reserved_quantity !== next.reserved_quantity;
+  });
+}
+
 export function CartProvider({ children }: { children: React.ReactNode }) {
   const { user } = useAuth();
   const [cartItems, setCartItems] = useState<Product[]>([]);
@@ -48,17 +58,50 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
   const syncingRef = useRef(false);
   const previousUserIdRef = useRef<string | null>(null);
+  const cartItemsRef = useRef<Product[]>([]);
+
+  useEffect(() => {
+    cartItemsRef.current = cartItems;
+  }, [cartItems]);
+
+  const refreshCartPrices = useCallback(async () => {
+    const currentItems = cartItemsRef.current;
+    const ids = [...new Set(currentItems.map((item) => item.id))];
+    if (!ids.length) return;
+    const { data, error } = await supabase.from('products').select('*').in('id', ids);
+    if (error || !data) return;
+    const byId = new Map(data.map((product) => [product.id, product as Product]));
+    const latest = capItems(currentItems.map((item) => byId.get(item.id)).filter(Boolean) as Product[]);
+    if (productsDiffer(currentItems, latest)) setCartItems(latest);
+  }, []);
 
   useEffect(() => {
     const savedCart = window.localStorage.getItem(LOCAL_GUEST_CART_KEY) || window.localStorage.getItem(LEGACY_CART_KEY);
     if (savedCart) {
-      try { setCartItems(capItems(JSON.parse(savedCart))); }
+      try {
+        const items = capItems(JSON.parse(savedCart));
+        setCartItems(items);
+        if (items.length) {
+          const ids = [...new Set(items.map((item) => item.id))];
+          supabase.from('products').select('*').in('id', ids).then(({ data }) => {
+            if (!data) return;
+            const byId = new Map(data.map((product) => [product.id, product as Product]));
+            setCartItems((current) => capItems(current.map((item) => byId.get(item.id)).filter(Boolean) as Product[]));
+          });
+        }
+      }
       catch {
         window.localStorage.removeItem(LOCAL_GUEST_CART_KEY);
         window.localStorage.removeItem(LEGACY_CART_KEY);
       }
     }
   }, []);
+
+  useEffect(() => {
+    const handleFocus = () => { void refreshCartPrices(); };
+    window.addEventListener('focus', handleFocus);
+    return () => window.removeEventListener('focus', handleFocus);
+  }, [refreshCartPrices]);
 
   useEffect(() => {
     if (!user?.id) {
@@ -151,7 +194,7 @@ export function CartProvider({ children }: { children: React.ReactNode }) {
   const clearCart = () => setCartItems([]);
 
   return (
-    <CartContext.Provider value={{ cartItems, addToCart, removeFromCart, clearCart, isCartOpen, setIsCartOpen }}>
+    <CartContext.Provider value={{ cartItems, addToCart, removeFromCart, clearCart, refreshCartPrices, isCartOpen, setIsCartOpen }}>
       {children}
     </CartContext.Provider>
   );
