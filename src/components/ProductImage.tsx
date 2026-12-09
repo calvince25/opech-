@@ -29,6 +29,7 @@ const ProductImage: React.FC<ProductImageProps> = ({
           alt=""
           fill
           sizes={sizes}
+          unoptimized
           className={`object-cover object-center scale-110 blur-2xl opacity-45 ${backgroundClassName}`}
           priority={priority}
           loading={priority ? undefined : 'lazy'}
@@ -40,6 +41,7 @@ const ProductImage: React.FC<ProductImageProps> = ({
         alt={alt}
         fill
         sizes={sizes}
+        unoptimized
         className={`object-contain object-center ${foregroundClassName}`}
         priority={priority}
         loading={priority ? undefined : 'lazy'}
