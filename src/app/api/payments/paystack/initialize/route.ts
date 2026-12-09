@@ -23,13 +23,13 @@ export async function POST(req: Request) {
     if (!customer?.email || !customer?.firstName || !customer?.lastName || !customer?.phone || !customer?.address || !customer?.city) {
       return NextResponse.json({ message: 'Please complete all required customer and delivery details.' }, { status: 400 });
     }
-    if (!Array.isArray(items) || items.length === 0 || items.some((item) => !item?.id || !Number.isInteger(item.quantity) || item.quantity < 1)) {
+    if (!Array.isArray(items) || items.length === 0 || items.some((item) => !item?.id || !Number.isInteger(item.quantity) || item.quantity < 1 || (item.variant_id != null && typeof item.variant_id !== 'string'))) {
       return NextResponse.json({ message: 'Your cart is empty or invalid.' }, { status: 400 });
     }
 
     const quantities = new Map<string, number>();
-    for (const item of items as Array<{ id: string; quantity: number }>) quantities.set(item.id, (quantities.get(item.id) || 0) + item.quantity);
-    const productIds = [...quantities.keys()];
+    for (const item of items as Array<{ id: string; quantity: number; variant_id?: string }>) { const key = `${item.id}:${item.variant_id || 'base'}`; quantities.set(key, (quantities.get(key) || 0) + item.quantity); }
+    const productIds = [...new Set([...quantities.keys()].map((key) => key.split(':')[0]))];
     const { error: expiryError } = await supabase.rpc('release_expired_inventory');
     if (expiryError && inventorySetupError(expiryError)) {
       console.error('Inventory migration is not installed:', expiryError);
@@ -38,22 +38,24 @@ export async function POST(req: Request) {
 
     const { data: products, error: productError } = await supabase
       .from('products')
-      .select('id, name, price, image_url, category, stock_quantity, reserved_quantity')
+      .select('id, name, price, image_url, category, stock_quantity, reserved_quantity, variants')
       .in('id', productIds);
     if (productError) throw productError;
     if (!products || products.length !== productIds.length) return NextResponse.json({ message: 'One or more products are no longer available.' }, { status: 409 });
 
     const productMap = new Map(products.map((product) => [product.id, product]));
-    for (const [id, quantity] of quantities) {
+    for (const [key, quantity] of quantities) {
+      const [id, variantId] = key.split(':');
       const product = productMap.get(id)!;
-      if (product.stock_quantity != null && product.stock_quantity - (product.reserved_quantity || 0) < quantity) {
-        return NextResponse.json({ message: `${product.name} has only ${Math.max(0, product.stock_quantity - (product.reserved_quantity || 0))} available.` }, { status: 409 });
+      const variant = variantId !== 'base' ? (product.variants || []).find((entry: any) => entry.id === variantId) : null;
+      const stockQuantity = variant ? variant.stock_quantity : product.stock_quantity;
+      const reservedQuantity = variant ? (variant.reserved_quantity || 0) : (product.reserved_quantity || 0);
+      if (variantId !== 'base' && !variant) return NextResponse.json({ message: `${product.name} colour is no longer available.` }, { status: 409 });
+      if (stockQuantity != null && stockQuantity - reservedQuantity < quantity) {
+        return NextResponse.json({ message: `${product.name} has only ${Math.max(0, stockQuantity - reservedQuantity)} available.` }, { status: 409 });
       }
     }
-    const verifiedItems = productIds.map((id) => {
-      const product = productMap.get(id)!;
-      return { id, quantity: quantities.get(id)!, name: product.name, price: Number(product.price), image_url: product.image_url, category: product.category };
-    });
+    const verifiedItems = [...quantities].map(([key, quantity]) => { const [id, variant_id] = key.split(':'); const product = productMap.get(id)!; const variant = variant_id !== 'base' ? (product.variants || []).find((entry: any) => entry.id === variant_id) : null; return { id, variant_id: variant_id === 'base' ? undefined : variant_id, quantity, name: product.name, colour: variant?.name, price: Number(product.price), image_url: variant?.image_url || product.image_url, category: product.category }; });
     const amountKes = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const paymentReference = createPaymentReference();
 
@@ -72,7 +74,7 @@ export async function POST(req: Request) {
 
     const { error: reservationError } = await supabase.rpc('reserve_order_inventory', {
       p_order_id: order.id,
-      p_items: verifiedItems.map(({ id, quantity }) => ({ id, quantity })),
+      p_items: verifiedItems.map(({ id, variant_id, quantity }) => ({ id, variant_id, quantity })),
       p_expires_at: new Date(Date.now() + 15 * 60 * 1000).toISOString(),
     });
     if (reservationError) {

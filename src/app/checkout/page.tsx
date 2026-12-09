@@ -36,7 +36,7 @@ export default function CheckoutPage() {
 
   const subtotal = cartItems.reduce((sum, item) => sum + item.price, 0);
   const quantities = cartItems.reduce<Record<string, number>>((counts, item) => {
-    counts[item.id] = (counts[item.id] || 0) + 1;
+    const key = `${item.id}:${item.selectedVariant?.id || 'base'}`; counts[key] = (counts[key] || 0) + 1;
     return counts;
   }, {});
 
@@ -83,7 +83,7 @@ export default function CheckoutPage() {
         },
         body: JSON.stringify({
           customer: form,
-          items: Object.entries(quantities).map(([id, quantity]) => ({ id, quantity })),
+          items: Object.entries(quantities).map(([key, quantity]) => { const [id, variant_id] = key.split(':'); return { id, variant_id: variant_id === 'base' ? undefined : variant_id, quantity }; }),
         }),
       });
       const paymentData = await res.json();
@@ -371,16 +371,16 @@ export default function CheckoutPage() {
                         alt={item.name}
                       />
                       <span className="absolute -top-1.5 -right-1.5 w-5 h-5 bg-stone-900 text-white text-[9px] font-bold flex items-center justify-center rounded-full border-2 border-white">
-                        {quantities[item.id] || 1}
+                        {quantities[`${item.id}:${item.selectedVariant?.id || 'base'}`] || 1}
                       </span>
                     </div>
                     <div className="flex-1 flex flex-col justify-center">
-                      <h3 className="text-sm font-bold text-stone-900 mb-0.5 leading-tight">{item.name}</h3>
+                      <h3 className="text-sm font-bold text-stone-900 mb-0.5 leading-tight">{item.name}{item.selectedVariant ? ` · ${item.selectedVariant.name}` : ''}</h3>
                       <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400">{item.category}</p>
                     </div>
                     <div className="flex flex-col justify-center items-end">
                       <span className="text-sm font-bold text-stone-900">
-                        KES {(item.price * (quantities[item.id] || 1)).toLocaleString()}
+                        KES {(item.price * (quantities[`${item.id}:${item.selectedVariant?.id || 'base'}`] || 1)).toLocaleString()}
                       </span>
                     </div>
                   </div>

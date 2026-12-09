@@ -1,207 +1,26 @@
 "use client";
-
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { Product } from '../types';
+import { Product, ProductVariant } from '../types';
 import { supabase } from '@/lib/supabase';
 import { useAuth } from './AuthProvider';
 
-type CartContextType = {
-  cartItems: Product[];
-  addToCart: (product: Product) => void;
-  removeFromCart: (index: number) => void;
-  clearCart: () => void;
-  refreshCartPrices: () => Promise<void>;
-  isCartOpen: boolean;
-  setIsCartOpen: (isOpen: boolean) => void;
-};
-
+type CartContextType = { cartItems: Product[]; addToCart: (product: Product, variant?: ProductVariant, quantity?: number) => void; removeFromCart: (index: number) => void; clearCart: () => void; refreshCartPrices: () => Promise<void>; isCartOpen: boolean; setIsCartOpen: (open: boolean) => void; };
 const CartContext = createContext<CartContextType | undefined>(undefined);
-const LOCAL_GUEST_CART_KEY = 'mel_fashion_guest_cart';
-const LEGACY_CART_KEY = 'mel_fashion_cart';
-
-function availableStock(product: Product) {
-  return product.stock_quantity == null
-    ? null
-    : Math.max(0, product.stock_quantity - (product.reserved_quantity || 0));
-}
-
-function quantitiesOf(items: Product[]) {
-  return items.reduce<Record<string, number>>((counts, item) => {
-    counts[item.id] = (counts[item.id] || 0) + 1;
-    return counts;
-  }, {});
-}
-
-function capItems(items: Product[]) {
-  const output: Product[] = [];
-  for (const item of items) {
-    const limit = availableStock(item);
-    const alreadyAdded = output.filter((candidate) => candidate.id === item.id).length;
-    if (limit == null || alreadyAdded < limit) output.push(item);
-  }
-  return output;
-}
-
-function productsDiffer(current: Product[], latest: Product[]) {
-  return current.length !== latest.length || current.some((item, index) => {
-    const next = latest[index];
-    return !next || item.id !== next.id || item.price !== next.price || item.name !== next.name ||
-      item.image_url !== next.image_url || item.stock_quantity !== next.stock_quantity ||
-      item.reserved_quantity !== next.reserved_quantity;
-  });
-}
-
+const LOCAL_GUEST_CART_KEY = 'mel_fashion_guest_cart'; const LEGACY_CART_KEY = 'mel_fashion_cart';
+const identity = (item: Product) => `${item.id}:${item.selectedVariant?.id || 'base'}`;
+const availableStock = (item: Product) => { const source = item.selectedVariant || item; return source.stock_quantity == null ? null : Math.max(0, source.stock_quantity - (source.reserved_quantity || 0)); };
+const capItems = (items: Product[]) => { const output: Product[] = []; for (const item of items) { const limit = availableStock(item); const count = output.filter((candidate) => identity(candidate) === identity(item)).length; if (limit == null || count < limit) output.push(item); } return output; };
+const quantitiesOf = (items: Product[]) => items.reduce<Record<string, number>>((out, item) => { const key = identity(item); out[key] = (out[key] || 0) + 1; return out; }, {});
+const hydrate = (current: Product[], latest: Product[]) => current.map((item) => { const product = latest.find((p) => p.id === item.id); if (!product) return null; const variant = item.selectedVariant ? product.variants?.find((v) => v.id === item.selectedVariant?.id) : undefined; return { ...product, selectedVariant: variant }; }).filter(Boolean) as Product[];
 export function CartProvider({ children }: { children: React.ReactNode }) {
-  const { user } = useAuth();
-  const [cartItems, setCartItems] = useState<Product[]>([]);
-  const [isCartOpen, setIsCartOpen] = useState(false);
-  const [hydratedUserId, setHydratedUserId] = useState<string | null>(null);
-  const syncingRef = useRef(false);
-  const previousUserIdRef = useRef<string | null>(null);
-  const cartItemsRef = useRef<Product[]>([]);
-
-  useEffect(() => {
-    cartItemsRef.current = cartItems;
-  }, [cartItems]);
-
-  const refreshCartPrices = useCallback(async () => {
-    const currentItems = cartItemsRef.current;
-    const ids = [...new Set(currentItems.map((item) => item.id))];
-    if (!ids.length) return;
-    const { data, error } = await supabase.from('products').select('*').in('id', ids);
-    if (error || !data) return;
-    const byId = new Map(data.map((product) => [product.id, product as Product]));
-    const latest = capItems(currentItems.map((item) => byId.get(item.id)).filter(Boolean) as Product[]);
-    if (productsDiffer(currentItems, latest)) setCartItems(latest);
-  }, []);
-
-  useEffect(() => {
-    const savedCart = window.localStorage.getItem(LOCAL_GUEST_CART_KEY) || window.localStorage.getItem(LEGACY_CART_KEY);
-    if (savedCart) {
-      try {
-        const items = capItems(JSON.parse(savedCart));
-        setCartItems(items);
-        if (items.length) {
-          const ids = [...new Set(items.map((item) => item.id))];
-          supabase.from('products').select('*').in('id', ids).then(({ data }) => {
-            if (!data) return;
-            const byId = new Map(data.map((product) => [product.id, product as Product]));
-            setCartItems((current) => capItems(current.map((item) => byId.get(item.id)).filter(Boolean) as Product[]));
-          });
-        }
-      }
-      catch {
-        window.localStorage.removeItem(LOCAL_GUEST_CART_KEY);
-        window.localStorage.removeItem(LEGACY_CART_KEY);
-      }
-    }
-  }, []);
-
-  useEffect(() => {
-    const handleFocus = () => { void refreshCartPrices(); };
-    window.addEventListener('focus', handleFocus);
-    return () => window.removeEventListener('focus', handleFocus);
-  }, [refreshCartPrices]);
-
-  useEffect(() => {
-    if (!user?.id) {
-      if (previousUserIdRef.current) setCartItems([]);
-      previousUserIdRef.current = null;
-      setHydratedUserId(null);
-      return;
-    }
-    previousUserIdRef.current = user.id;
-
-    let cancelled = false;
-    const hydrateAccountCart = async () => {
-      syncingRef.current = true;
-      const localItems = (() => {
-        try { return JSON.parse(window.localStorage.getItem(LOCAL_GUEST_CART_KEY) || window.localStorage.getItem(LEGACY_CART_KEY) || '[]') as Product[]; }
-        catch { return []; }
-      })();
-
-      const { data: rows } = await supabase
-        .from('cart_items')
-        .select('product_id, quantity')
-        .eq('user_id', user.id);
-      const remoteQuantities = (rows || []).reduce<Record<string, number>>((counts, row) => {
-        counts[row.product_id] = Number(row.quantity) || 0;
-        return counts;
-      }, {});
-      const localQuantities = quantitiesOf(localItems);
-      const ids = [...new Set([...Object.keys(remoteQuantities), ...Object.keys(localQuantities)])];
-
-      if (ids.length === 0) {
-        if (!cancelled) { setCartItems([]); setHydratedUserId(user.id); }
-        syncingRef.current = false;
-        return;
-      }
-
-      const { data: products } = await supabase.from('products').select('*').in('id', ids);
-      const productMap = new Map((products || []).map((product) => [product.id, product as Product]));
-      const merged: Product[] = [];
-      for (const id of ids) {
-        const product = productMap.get(id);
-        if (!product) continue;
-        const totalQuantity = (remoteQuantities[id] || 0) + (localQuantities[id] || 0);
-        const limit = availableStock(product);
-        const quantity = limit == null ? totalQuantity : Math.min(totalQuantity, limit);
-        for (let index = 0; index < quantity; index += 1) merged.push(product);
-      }
-
-      if (!cancelled) {
-        setCartItems(merged);
-        setHydratedUserId(user.id);
-        window.localStorage.removeItem(LOCAL_GUEST_CART_KEY);
-        window.localStorage.removeItem(LEGACY_CART_KEY);
-      }
-      syncingRef.current = false;
-    };
-    hydrateAccountCart();
-    return () => { cancelled = true; };
-  }, [user?.id]);
-
-  useEffect(() => {
-    if (!user?.id) window.localStorage.setItem(LOCAL_GUEST_CART_KEY, JSON.stringify(cartItems));
-    if (!user?.id || hydratedUserId !== user.id || syncingRef.current) return;
-    const quantities = quantitiesOf(cartItems);
-    const syncAccountCart = async () => {
-      const rows = Object.entries(quantities).map(([product_id, quantity]) => ({ user_id: user.id, product_id, quantity }));
-      if (rows.length) await supabase.from('cart_items').upsert(rows, { onConflict: 'user_id,product_id' });
-      const existing = await supabase.from('cart_items').select('product_id').eq('user_id', user.id);
-      const keep = new Set(Object.keys(quantities));
-      const stale = (existing.data || []).map((row) => row.product_id).filter((id) => !keep.has(id));
-      if (stale.length) await supabase.from('cart_items').delete().eq('user_id', user.id).in('product_id', stale);
-    };
-    syncAccountCart().catch((error) => console.error('Cart sync error:', error));
-  }, [cartItems, user?.id, hydratedUserId]);
-
-  const addToCart = (product: Product) => {
-    const currentQuantity = cartItems.filter((item) => item.id === product.id).length;
-    const limit = availableStock(product);
-    if (limit != null && currentQuantity >= limit) {
-      window.alert(limit === 0 ? 'This product is out of stock.' : `Only ${limit} unit${limit === 1 ? '' : 's'} available.`);
-      return;
-    }
-    setCartItems((current) => [...current, product]);
-    setIsCartOpen(true);
-  };
-
-  const removeFromCart = (index: number) => {
-    setCartItems((current) => current.filter((_, itemIndex) => itemIndex !== index));
-  };
-
-  const clearCart = () => setCartItems([]);
-
-  return (
-    <CartContext.Provider value={{ cartItems, addToCart, removeFromCart, clearCart, refreshCartPrices, isCartOpen, setIsCartOpen }}>
-      {children}
-    </CartContext.Provider>
-  );
+  const { user } = useAuth(); const [cartItems, setCartItems] = useState<Product[]>([]); const [isCartOpen, setIsCartOpen] = useState(false); const [hydratedUserId, setHydratedUserId] = useState<string | null>(null); const syncingRef = useRef(false); const cartRef = useRef<Product[]>([]);
+  useEffect(() => { cartRef.current = cartItems; }, [cartItems]);
+  const refreshCartPrices = useCallback(async () => { const ids = [...new Set(cartRef.current.map(i => i.id))]; if (!ids.length) return; const { data } = await supabase.from('products').select('*').in('id', ids); if (data) setCartItems((current) => capItems(hydrate(current, data as Product[]))); }, []);
+  useEffect(() => { const raw = window.localStorage.getItem(LOCAL_GUEST_CART_KEY) || window.localStorage.getItem(LEGACY_CART_KEY); if (!raw) return; try { const items = capItems(JSON.parse(raw)); setCartItems(items); void refreshCartPrices(); } catch { window.localStorage.removeItem(LOCAL_GUEST_CART_KEY); window.localStorage.removeItem(LEGACY_CART_KEY); } }, [refreshCartPrices]);
+  useEffect(() => { const handleFocus = () => void refreshCartPrices(); window.addEventListener('focus', handleFocus); return () => window.removeEventListener('focus', handleFocus); }, [refreshCartPrices]);
+  useEffect(() => { if (!user?.id) { setHydratedUserId(null); return; } let cancelled = false; (async () => { syncingRef.current = true; const localItems = (() => { try { return JSON.parse(window.localStorage.getItem(LOCAL_GUEST_CART_KEY) || window.localStorage.getItem(LEGACY_CART_KEY) || '[]') as Product[]; } catch { return []; } })(); const { data: rows } = await supabase.from('cart_items').select('product_id, quantity, variant_id, selected_options').eq('user_id', user.id); const remote = (rows || []).flatMap((row: any) => Array.from({ length: Number(row.quantity) || 0 }, () => ({ id: row.product_id, variantId: row.variant_id || row.selected_options?.variant_id }))); const ids = [...new Set([...localItems.map(i => i.id), ...remote.map(i => i.id)])]; const { data: products } = ids.length ? await supabase.from('products').select('*').in('id', ids) : { data: [] }; const map = new Map((products || []).map((p: any) => [p.id, p as Product])); const merged = [...localItems, ...remote.map((row: any) => { const p = map.get(row.id); return p ? { ...p, selectedVariant: p.variants?.find(v => v.id === row.variantId) } : null; }).filter(Boolean) as Product[]]; if (!cancelled) { setCartItems(capItems(merged)); setHydratedUserId(user.id); window.localStorage.removeItem(LOCAL_GUEST_CART_KEY); window.localStorage.removeItem(LEGACY_CART_KEY); } syncingRef.current = false; })(); return () => { cancelled = true; }; }, [user?.id]);
+  useEffect(() => { if (!user?.id) { window.localStorage.setItem(LOCAL_GUEST_CART_KEY, JSON.stringify(cartItems)); return; } if (hydratedUserId !== user.id || syncingRef.current) return; const quantities = quantitiesOf(cartItems); const rows = Object.entries(quantities).map(([key, quantity]) => { const item = cartItems.find(i => identity(i) === key)!; return { user_id: user.id, product_id: item.id, variant_id: item.selectedVariant?.id || null, selected_options: item.selectedVariant ? { variant_id: item.selectedVariant.id, colour: item.selectedVariant.name } : {}, quantity }; }); (async () => { if (rows.length) await supabase.from('cart_items').upsert(rows, { onConflict: 'user_id,product_id,variant_id' }); const { data: existing } = await supabase.from('cart_items').select('product_id, variant_id').eq('user_id', user.id); const keep = new Set(rows.map(r => `${r.product_id}:${r.variant_id || 'base'}`)); for (const row of existing || []) if (!keep.has(`${row.product_id}:${row.variant_id || 'base'}`)) await supabase.from('cart_items').delete().eq('user_id', user.id).eq('product_id', row.product_id); })().catch(console.error); }, [cartItems, user?.id, hydratedUserId]);
+  const addToCart = (product: Product, variant?: ProductVariant, quantity = 1) => { const item = { ...product, selectedVariant: variant }; const current = cartItems.filter(i => identity(i) === identity(item)).length; const limit = availableStock(item); if (limit != null && current + quantity > limit) { window.alert(limit === 0 ? 'This colour is out of stock.' : `Only ${limit} unit${limit === 1 ? '' : 's'} available.`); return; } setCartItems((currentItems) => [...currentItems, ...Array.from({ length: quantity }, () => item)]); setIsCartOpen(true); };
+  return <CartContext.Provider value={{ cartItems, addToCart, removeFromCart: (index) => setCartItems(current => current.filter((_, i) => i !== index)), clearCart: () => setCartItems([]), refreshCartPrices, isCartOpen, setIsCartOpen }}>{children}</CartContext.Provider>;
 }
-
-export function useCart() {
-  const context = useContext(CartContext);
-  if (!context) throw new Error('useCart must be used within a CartProvider');
-  return context;
-}
+export function useCart() { const context = useContext(CartContext); if (!context) throw new Error('useCart must be used within a CartProvider'); return context; }

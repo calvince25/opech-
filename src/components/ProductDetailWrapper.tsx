@@ -1,242 +1,41 @@
 "use client";
-
-import React, { useState } from 'react';
-import { Product } from '@/types';
+import React, { useMemo, useState } from 'react';
+import { Product, ProductVariant } from '@/types';
 import { useCart } from '@/providers/CartProvider';
+import { useWishlist } from '@/providers/WishlistProvider';
 import ProductCard from './ProductCard';
 import Reviews from './Reviews';
-import { ArrowLeft, Truck, ShieldCheck, MapPin, Sparkles, BookOpen, ArrowRight } from 'lucide-react';
+import { Truck, ShieldCheck, MapPin, Sparkles, BookOpen, ArrowRight, Heart, Minus, Plus } from 'lucide-react';
 import Link from 'next/link';
 import { FALLBACK_ARTICLES } from '@/lib/knowledgeHubData';
 import StructuredData from './StructuredData';
 import ProductImage from './ProductImage';
 
-// Map product categories to relevant KH article categories
-const CATEGORY_MAP: Record<string, string> = {
-  'tote bags': 'buying-guides',
-  'tote': 'buying-guides',
-  'crossbody': 'buying-guides',
-  'crossbody bags': 'buying-guides',
-  'clutch': 'fashion-styling',
-  'clutches': 'fashion-styling',
-  'handbags': 'buying-guides',
-  'leather bags': 'leather-education',
-  'work bags': 'buying-guides',
-};
+const CATEGORY_MAP: Record<string, string> = { 'tote bags': 'buying-guides', tote: 'buying-guides', crossbody: 'buying-guides', 'crossbody bags': 'buying-guides', clutch: 'fashion-styling', clutches: 'fashion-styling', handbags: 'buying-guides', 'leather bags': 'leather-education', 'work bags': 'buying-guides' };
+function availableStock(product: Product, variant?: ProductVariant) { const source = variant || product; return source.stock_quantity == null ? null : Math.max(0, source.stock_quantity - (source.reserved_quantity || 0)); }
 
-interface Props {
-  product: Product;
-  relatedProducts: Product[];
-}
-
-export default function ProductDetailWrapper({ product, relatedProducts }: Props) {
-  const { addToCart } = useCart();
-  const [activeTab, setActiveTab] = useState('details');
-
-  return (
-    <div className="pt-32 pb-24 bg-[#F5F2EB]">
-      <StructuredData
-        type="BreadcrumbList"
-        data={{ links: [
-          { name: 'Home', href: '/' },
-          { name: 'Shop', href: '/shop' },
-          { name: product.name, href: `/product/${product.id}` },
-        ] }}
-      />
-      <div className="max-w-[1800px] mx-auto px-6 md:px-12">
-        
-        {/* Breadcrumbs */}
-        <nav className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-stone-400 mb-12">
-          <Link href="/" className="hover:text-stone-900 transition-colors">Home</Link>
-          <span className="text-stone-300">/</span>
-          <Link href="/shop" className="hover:text-stone-900 transition-colors">Shop</Link>
-          <span className="text-stone-300">/</span>
-          <span className="text-stone-900">{product.name}</span>
-        </nav>
-
-        <div className="grid grid-cols-1 lg:grid-cols-12 gap-16 xl:gap-24 mb-32">
-          
-          {/* Left: Images */}
-          <div className="lg:col-span-7 space-y-6">
-            <div className="relative aspect-[4/5] bg-stone-100 overflow-hidden rounded-2xl group">
-              <ProductImage
-                src={product.image_url} 
-                alt={`${product.name} – Handcrafted Leather Handbag in Nairobi`} 
-                priority
-              />
-            </div>
-            {/* Gallery Placeholder - if multiple images existed in DB */}
-            <div className="grid grid-cols-3 gap-6">
-              {[1, 2, 3].map((i) => (
-                <div key={i} className="relative aspect-square bg-stone-100 rounded-xl overflow-hidden opacity-40 hover:opacity-100 transition-opacity cursor-pointer">
-                   <ProductImage src={product.image_url} alt={`${product.name} — Handcrafted Leather Handbag detail view ${i}`} foregroundClassName="grayscale" sizes="(max-width: 1024px) 33vw, 240px" />
-                </div>
-              ))}
-            </div>
-          </div>
-
-          {/* Right: Info */}
-          <div className="lg:col-span-5 flex flex-col pt-4">
-            <div className="mb-10">
-              <span className="text-xs font-bold uppercase tracking-[0.3em] text-stone-400 mb-4 block">{product.category}</span>
-              <h1 className="text-4xl md:text-5xl lg:text-6xl font-serif text-stone-900 mb-6 leading-tight">{product.name}</h1>
-              <div className="flex items-center gap-4">
-                <span className="text-3xl font-light text-stone-900">KES {product.price.toLocaleString()}</span>
-                <span className="px-3 py-1 bg-green-50 text-green-700 text-[10px] font-bold uppercase tracking-wider rounded-full">In Stock</span>
-              </div>
-            </div>
-
-            <div className="prose prose-stone mb-12">
-              <p className="text-lg text-stone-600 font-light leading-relaxed">
-                {product.long_description || product.description || "A masterpiece of Kenyan craftsmanship, this bag represents the pinnacle of artisanal excellence. Designed for the discerning individual who values heritage and modern elegance."}
-              </p>
-            </div>
-
-            <button 
-              onClick={() => addToCart(product)}
-              className="w-full py-6 bg-stone-900 text-white rounded-2xl text-sm font-bold uppercase tracking-[0.2em] hover:bg-stone-800 hover:shadow-2xl hover:-translate-y-1 transition-all duration-300 flex items-center justify-center gap-4 mb-10"
-            >
-              Add to Collection
-              <span className="w-4 h-[1px] bg-white opacity-40"></span>
-              KES {product.price.toLocaleString()}
-            </button>
-
-            {/* Secure payment badge */}
-            <div className="bg-white/50 border border-stone-200 rounded-2xl p-4 flex items-center justify-between mb-12">
-              <div className="flex items-center gap-3">
-                <ShieldCheck className="w-5 h-5 text-stone-700" />
-                <span className="text-[11px] font-bold uppercase tracking-widest text-stone-900">Secure Paystack Checkout Available</span>
-              </div>
-              <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">KES</span>
-            </div>
-
-            {/* Tabs for Details */}
-            <div className="space-y-4">
-              <div className="flex gap-8 border-b border-stone-200">
-                {['features', 'materials', 'shipping'].map((tab) => (
-                  <button
-                    key={tab}
-                    onClick={() => setActiveTab(tab)}
-                    className={`text-[10px] font-bold uppercase tracking-[0.3em] pb-4 transition-all relative ${
-                      activeTab === tab ? 'text-stone-900' : 'text-stone-400 hover:text-stone-600'
-                    }`}
-                  >
-                    {tab}
-                    {activeTab === tab && <div className="absolute bottom-0 left-0 right-0 h-[2px] bg-stone-900 animate-in slide-in-from-left-full"></div>}
-                  </button>
-                ))}
-              </div>
-
-              <div className="py-6 min-h-[160px] animate-in fade-in duration-500">
-                {activeTab === 'features' && (
-                  <ul className="space-y-4">
-                    {(product.features || ['Premium Full Grain Leather', 'Hand-stitched accents', 'Brass Hardware']).map((f, i) => (
-                      <li key={i} className="flex items-center gap-3 text-sm text-stone-600">
-                        <Sparkles className="w-4 h-4 text-stone-300 flex-shrink-0" />
-                        {f}
-                      </li>
-                    ))}
-                  </ul>
-                )}
-                {activeTab === 'materials' && (
-                  <div className="text-sm text-stone-600 leading-relaxed font-light">
-                    <p className="mb-4"><strong>Leather:</strong> Sourced from sustainable Kenyan tanneries. Genuine full-grain cowhide that develops a unique patina.</p>
-                    <p><strong>Lining:</strong> Soft cotton-drill lining with traditional beadwork detail on interior pocket.</p>
-                  </div>
-                )}
-                {activeTab === 'shipping' && (
-                  <div className="space-y-4">
-                    <div className="flex items-start gap-4">
-                      <MapPin className="w-5 h-5 text-stone-300 mt-1" />
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-widest text-stone-900">Nairobi Delivery</p>
-                        <p className="text-sm text-stone-600 font-light">Same-day delivery for orders before 12 PM.</p>
-                      </div>
-                    </div>
-                    <div className="flex items-start gap-4">
-                      <Truck className="w-5 h-5 text-stone-300 mt-1" />
-                      <div>
-                        <p className="text-xs font-bold uppercase tracking-widest text-stone-900">Countrywide</p>
-                        <p className="text-sm text-stone-600 font-light">2–3 business days via G4S or reliable courier.</p>
-                      </div>
-                    </div>
-                  </div>
-                )}
-              </div>
-            </div>
-          </div>
-        </div>
-
-        {/* Pairs Well With */}
-        {relatedProducts.length > 0 && (
-          <div className="mb-32">
-            <h2 className="text-3xl font-serif text-stone-900 mb-12">Pairs Well With</h2>
-            <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 md:gap-6">
-              {relatedProducts.map(p => (
-                <ProductCard key={p.id} product={p} />
-              ))}
-            </div>
-          </div>
-        )}
-
-        {/* Reviews Section */}
-        <div id="reviews">
-          <Reviews />
-        </div>
-
-        {/* Related Guides from Knowledge Hub */}
-        {(() => {
-          const catKey = (product.category || '').toLowerCase();
-          const khCat = CATEGORY_MAP[catKey] || 'buying-guides';
-          const guides = FALLBACK_ARTICLES
-            .filter(a => a.category === khCat)
-            .slice(0, 3);
-          if (guides.length === 0) return null;
-          return (
-            <div className="mt-24 pt-16 border-t border-stone-200/60">
-              <div className="flex items-center justify-between mb-10 flex-wrap gap-4">
-                <div className="flex items-center gap-3">
-                  <BookOpen className="w-5 h-5 text-stone-400" />
-                  <h2 className="text-3xl font-serif text-stone-900">From the Leather Academy</h2>
-                </div>
-                <Link
-                  href="/knowledge-hub"
-                  className="text-[10px] font-bold uppercase tracking-widest text-stone-500 hover:text-stone-900 transition-colors"
-                >
-                  All Guides →
-                </Link>
-              </div>
-              <div className="grid grid-cols-1 md:grid-cols-3 gap-8">
-                {guides.map(guide => (
-                  <Link
-                    key={guide.id}
-                    href={`/knowledge-hub/${guide.slug}`}
-                    className="group bg-white rounded-2xl overflow-hidden border border-stone-100 shadow-sm hover:shadow-md transition-all"
-                  >
-                    <div className="aspect-[16/9] bg-stone-100 overflow-hidden">
-                      <img
-                        src={guide.image_url}
-                        alt={guide.title}
-                        className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
-                        loading="lazy"
-                      />
-                    </div>
-                    <div className="p-6 space-y-2">
-                      <span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">{guide.category.replace(/-/g, ' ')}</span>
-                      <h3 className="font-serif text-lg text-stone-900 group-hover:text-stone-600 transition-colors leading-snug">{guide.title}</h3>
-                      <p className="text-stone-500 text-xs font-light leading-relaxed line-clamp-2">{guide.excerpt}</p>
-                      <span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest text-stone-700 pt-1">
-                        Read Guide <ArrowRight className="w-3 h-3" />
-                      </span>
-                    </div>
-                  </Link>
-                ))}
-              </div>
-            </div>
-          );
-        })()}
-
+export default function ProductDetailWrapper({ product, relatedProducts }: { product: Product; relatedProducts: Product[] }) {
+  const { addToCart } = useCart(); const { isWishlisted, toggleWishlist } = useWishlist();
+  const variants = useMemo(() => Array.isArray(product.variants) ? product.variants : [], [product.variants]);
+  const [selectedVariant, setSelectedVariant] = useState<ProductVariant | undefined>(variants[0]);
+  const [quantity, setQuantity] = useState(1); const [activeTab, setActiveTab] = useState('features');
+  const selectedImage = selectedVariant?.image_url || product.image_url; const available = availableStock(product, selectedVariant); const maxQuantity = available == null ? 99 : available;
+  const add = (buyNow = false) => { if (maxQuantity < 1) return; addToCart(product, selectedVariant, quantity); if (buyNow) window.location.assign('/checkout'); };
+  const gallery = [...variants.map((variant) => ({ id: variant.id, image: variant.image_url, label: variant.name, variant })), { id: 'main', image: product.image_url, label: 'Main image', variant: undefined as ProductVariant | undefined }, ...(product.gallery || []).map((image, index) => ({ id: `gallery-${index}`, image, label: 'Detail image', variant: undefined as ProductVariant | undefined }))].slice(0, 8);
+  const guideCategory = CATEGORY_MAP[(product.category || '').toLowerCase()] || 'buying-guides';
+  return <div className="pt-32 pb-24 bg-[#F5F2EB]">
+    <StructuredData type="BreadcrumbList" data={{ links: [{ name: 'Home', href: '/' }, { name: 'Shop', href: '/shop' }, { name: product.name, href: `/product/${product.id}` }] }} />
+    <div className="max-w-[1800px] mx-auto px-6 md:px-12">
+      <nav className="flex items-center gap-2 text-xs font-bold uppercase tracking-[0.2em] text-stone-400 mb-12"><Link href="/">Home</Link><span>/</span><Link href="/shop">Shop</Link><span>/</span><span className="text-stone-900">{product.name}</span></nav>
+      <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 xl:gap-24 mb-32">
+        <div className="lg:col-span-7 space-y-5"><div className="relative aspect-[4/5] bg-stone-100 overflow-hidden"><ProductImage src={selectedImage} alt={`${product.name} ${selectedVariant?.name || ''}`} priority /></div><div className="grid grid-cols-4 gap-3">{gallery.map((image) => <button key={image.id} type="button" onClick={() => setSelectedVariant(image.variant)} className={`relative aspect-square overflow-hidden border-2 ${selectedImage === image.image ? 'border-stone-900' : 'border-transparent'}`}><ProductImage src={image.image} alt={`${product.name} ${image.label}`} sizes="180px" /></button>)}</div></div>
+        <div className="lg:col-span-5 flex flex-col pt-4"><span className="text-xs font-bold uppercase tracking-[0.3em] text-stone-400 mb-4">{product.category}</span><h1 className="text-4xl md:text-5xl lg:text-6xl font-serif text-stone-900 mb-6 leading-tight">{product.name}</h1><div className="flex flex-wrap items-center gap-4 mb-8"><span className="text-3xl font-light text-stone-900">KES {Number(product.price).toLocaleString()}</span><span className={`px-3 py-1 text-[10px] font-bold uppercase tracking-wider ${available === 0 ? 'bg-red-50 text-red-700' : 'bg-green-50 text-green-700'}`}>{available === 0 ? 'Out of stock' : available == null ? 'Available to order' : `${available} in stock`}</span></div>
+          {variants.length > 0 && <div className="mb-8"><p className="text-[10px] font-bold uppercase tracking-[0.3em] text-stone-500 mb-4">Colour {selectedVariant && <span className="text-stone-900">/ {selectedVariant.name}</span>}</p><div className="flex flex-wrap gap-3">{variants.map((variant) => <button key={variant.id} type="button" onClick={() => { setSelectedVariant(variant); setQuantity(1); }} className={`flex items-center gap-3 border px-3 py-2 text-xs font-semibold uppercase tracking-widest ${selectedVariant?.id === variant.id ? 'border-stone-900 bg-stone-900 text-white' : 'border-stone-300 bg-white text-stone-700'}`}><span className="h-5 w-5 border border-stone-400" style={{ backgroundColor: variant.color || '#b7aa9a' }} />{variant.name}</button>)}</div></div>}
+          <p className="text-lg text-stone-600 font-light leading-relaxed mb-8">{product.long_description || product.description || 'A masterpiece of Kenyan craftsmanship.'}</p><div className="flex items-center gap-3 mb-4"><div className="flex items-center border border-stone-400 bg-white"><button type="button" onClick={() => setQuantity((value) => Math.max(1, value - 1))} className="h-12 w-12" aria-label="Decrease quantity"><Minus className="mx-auto h-4 w-4" /></button><span className="w-12 text-center font-bold">{quantity}</span><button type="button" onClick={() => setQuantity((value) => Math.min(maxQuantity || 1, value + 1))} disabled={quantity >= maxQuantity} className="h-12 w-12 disabled:opacity-30" aria-label="Increase quantity"><Plus className="mx-auto h-4 w-4" /></button></div><button type="button" onClick={() => toggleWishlist(product)} className="h-12 w-12 border border-stone-300 bg-white" aria-label={isWishlisted(product.id) ? 'Remove from wishlist' : 'Add to wishlist'}><Heart className="mx-auto h-4 w-4" fill={isWishlisted(product.id) ? 'currentColor' : 'none'} /></button></div><button type="button" disabled={available === 0} onClick={() => add()} className="w-full py-5 bg-stone-900 text-white text-sm font-bold uppercase tracking-[0.2em] disabled:opacity-40">Add to Cart — KES {(Number(product.price) * quantity).toLocaleString()}</button><button type="button" disabled={available === 0} onClick={() => add(true)} className="w-full py-4 mt-3 border border-stone-900 text-stone-900 text-xs font-bold uppercase tracking-[0.2em] disabled:opacity-40">Buy Now</button><div className="bg-white/50 border border-stone-200 p-4 flex items-center justify-between mt-8"><div className="flex items-center gap-3"><ShieldCheck className="w-5 h-5" /><span className="text-[11px] font-bold uppercase tracking-widest">Secure Paystack Checkout</span></div><span className="text-[10px] font-bold">KES</span></div>
+          <div className="mt-10"><div className="flex gap-8 border-b border-stone-200">{['features', 'materials', 'shipping'].map((tab) => <button key={tab} onClick={() => setActiveTab(tab)} className={`text-[10px] font-bold uppercase tracking-[0.3em] pb-4 ${activeTab === tab ? 'text-stone-900 border-b-2 border-stone-900' : 'text-stone-400'}`}>{tab}</button>)}</div><div className="py-6 min-h-[130px]">{activeTab === 'features' && <ul className="space-y-4">{(product.features || ['Premium Full Grain Leather', 'Hand-stitched accents', 'Brass Hardware']).map((feature, index) => <li key={index} className="flex items-center gap-3 text-sm text-stone-600"><Sparkles className="w-4 h-4 text-stone-300" />{feature}</li>)}</ul>}{activeTab === 'materials' && <p className="text-sm text-stone-600 leading-relaxed">Sourced from sustainable Kenyan tanneries. Genuine full-grain cowhide that develops a unique patina.</p>}{activeTab === 'shipping' && <div className="space-y-4 text-sm text-stone-600"><p><MapPin className="inline w-4 h-4 mr-2" />Same-day Nairobi delivery for orders before 12 PM.</p><p><Truck className="inline w-4 h-4 mr-2" />Countrywide delivery in 2–3 business days.</p></div>}</div></div></div>
       </div>
+      {relatedProducts.length > 0 && <div className="mb-32"><h2 className="text-3xl font-serif text-stone-900 mb-12">Pairs Well With</h2><div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-5 md:gap-6">{relatedProducts.map((item) => <ProductCard key={item.id} product={item} />)}</div></div>}
+      <div id="reviews"><Reviews /></div><div className="mt-24 pt-16 border-t border-stone-200/60"><div className="flex items-center gap-3 mb-10"><BookOpen className="w-5 h-5 text-stone-400" /><h2 className="text-3xl font-serif text-stone-900">From the Leather Academy</h2></div><div className="grid grid-cols-1 md:grid-cols-3 gap-8">{FALLBACK_ARTICLES.filter((article) => article.category === guideCategory).slice(0, 3).map((guide) => <Link key={guide.id} href={`/knowledge-hub/${guide.slug}`} className="group bg-white overflow-hidden border border-stone-100"><div className="aspect-[16/9] bg-stone-100 overflow-hidden"><img src={guide.image_url} alt={guide.title} className="w-full h-full object-cover group-hover:scale-105 transition-transform" /></div><div className="p-6 space-y-2"><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">{guide.category.replace(/-/g, ' ')}</span><h3 className="font-serif text-lg text-stone-900">{guide.title}</h3><p className="text-stone-500 text-xs line-clamp-2">{guide.excerpt}</p><span className="inline-flex items-center gap-1 text-[10px] font-bold uppercase tracking-widest">Read Guide <ArrowRight className="w-3 h-3" /></span></div></Link>)}</div></div>
     </div>
-  );
+  </div>;
 }

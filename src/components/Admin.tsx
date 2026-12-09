@@ -237,7 +237,7 @@ export default function Admin() {
   const [showProductModal, setShowProductModal] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [productForm, setProductForm] = useState<Partial<Product>>({
-    name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: []
+    name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: [], variants: []
   });
 
   const handleOpenProductModal = (product?: Product) => {
@@ -247,7 +247,7 @@ export default function Admin() {
       setProductForm(product);
     } else {
       setEditingProduct(null);
-      setProductForm({ name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: [] });
+      setProductForm({ name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: [], variants: [] });
       setImagePreview(null);
       setSelectedFile(null);
     }
@@ -298,6 +298,7 @@ export default function Admin() {
         image_url: finalImageUrl,
         gallery: productForm.gallery || [],
         features: productForm.features || [],
+        variants: (productForm.variants || []).map((variant: any) => ({ ...variant, stock_quantity: variant.stock_quantity == null ? null : Number(variant.stock_quantity), reserved_quantity: Number(variant.reserved_quantity || 0) })),
       };
       if (!Number.isFinite(submissionData.price) || submissionData.price < 0) {
         throw new Error('Price must be a nonnegative number.');
@@ -843,6 +844,10 @@ export default function Admin() {
                       </p>
                     </div>
                   </div>
+                  </div>
+                  <div className="space-y-4 border border-stone-200 p-5 bg-stone-50">
+                    <div className="flex items-center justify-between"><div><label className="text-xs font-bold uppercase tracking-widest">Colour variations</label><p className="text-[10px] text-stone-400 mt-1">Use this only when the same product is available in more than one colour.</p></div><button type="button" onClick={() => setProductForm({ ...productForm, variants: [...(productForm.variants || []), { id: crypto.randomUUID(), name: '', color: '#b7aa9a', image_url: '', stock_quantity: 0, reserved_quantity: 0 }] })} className="border border-stone-900 px-3 py-2 text-[10px] font-bold uppercase tracking-widest">Add colour</button></div>
+                    {(productForm.variants || []).map((variant: any, index: number) => <div key={variant.id || index} className="grid grid-cols-1 md:grid-cols-[1fr_120px_120px_auto] gap-3 items-end"><div><label className="text-[10px] font-bold uppercase tracking-widest">Name</label><input required value={variant.name || ''} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, name: e.target.value } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" placeholder="Cognac" /></div><div><label className="text-[10px] font-bold uppercase tracking-widest">Colour</label><input type="color" value={variant.color || '#b7aa9a'} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, color: e.target.value } : item) })} className="w-full h-10 bg-white border border-stone-200" /></div><div><label className="text-[10px] font-bold uppercase tracking-widest">Stock</label><input type="number" min="0" value={variant.stock_quantity ?? 0} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, stock_quantity: Number(e.target.value) } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" /></div><button type="button" onClick={() => setProductForm({ ...productForm, variants: (productForm.variants || []).filter((_: any, i: number) => i !== index) })} className="h-10 border border-red-200 text-red-700 px-3 text-[10px] font-bold uppercase">Remove</button><div className="md:col-span-4"><label className="text-[10px] font-bold uppercase tracking-widest">Separate image URL</label><input required value={variant.image_url || ''} onChange={(e) => setProductForm({ ...productForm, variants: (productForm.variants || []).map((item: any, i: number) => i === index ? { ...item, image_url: e.target.value } : item) })} className="w-full px-3 py-2 bg-white border border-stone-200" placeholder="Supabase Storage image URL" /></div></div>)}
                   </div>
                   <div className="space-y-2">
                     <label className="text-xs font-bold uppercase tracking-widest">Tagline</label>

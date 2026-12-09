@@ -25,6 +25,7 @@ const EDITABLE_FIELDS = [
   'gallery',
   'features',
   'stock_quantity',
+  'variants',
 ] as const;
 
 type EditableField = (typeof EDITABLE_FIELDS)[number];
@@ -71,6 +72,18 @@ export async function PATCH(request: Request, { params }: { params: Promise<{ id
       }
       update.stock_quantity = stock;
     }
+    if (update.variants !== undefined) {
+      if (!Array.isArray(update.variants)) return NextResponse.json({ message: 'Variants must be an array.' }, { status: 400 });
+      const variants = update.variants as Array<Record<string, unknown>>;
+      for (const variant of variants) {
+        if (!variant.id || !variant.name || !variant.image_url) return NextResponse.json({ message: 'Each colour needs an id, name and image.' }, { status: 400 });
+        for (const field of ['stock_quantity', 'reserved_quantity']) {
+          if (variant[field] != null && (!Number.isInteger(Number(variant[field])) || Number(variant[field]) < 0)) return NextResponse.json({ message: `Variant ${field} must be a nonnegative whole number.` }, { status: 400 });
+        }
+      }
+      update.variants = variants.map((variant) => ({ ...variant, stock_quantity: variant.stock_quantity == null ? null : Number(variant.stock_quantity), reserved_quantity: Number(variant.reserved_quantity || 0) }));
+    }
+
     if (Object.keys(update).length === 0) {
       return NextResponse.json({ message: 'No product changes were provided.' }, { status: 400 });
     }
