@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ message: `${product.name} has only ${Math.max(0, stockQuantity - reservedQuantity)} available.` }, { status: 409 });
       }
     }
-    const verifiedItems = [...quantities].map(([key, quantity]) => { const [id, variant_id] = key.split(':'); const product = productMap.get(id)!; const variant = variant_id !== 'base' ? (product.variants || []).find((entry: any) => entry.id === variant_id) : null; return { id, variant_id: variant_id === 'base' ? undefined : variant_id, quantity, name: product.name, colour: variant?.name, price: Number(product.price), image_url: variant?.image_url || product.image_url, category: product.category }; });
+    const verifiedItems = [...quantities].map(([key, quantity]) => { const [id, variant_id] = key.split(':'); const product = productMap.get(id)!; const variant = variant_id !== 'base' ? (product.variants || []).find((entry: any) => entry.id === variant_id) : null; return { id, variant_id: variant_id === 'base' ? undefined : variant_id, quantity, name: product.name, colour: variant?.name, selectedColor: variant?.name, price: Number(product.price), image_url: variant?.image_url || product.image_url, category: product.category }; });
     const amountKes = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const paymentReference = createPaymentReference();
 
@@ -68,7 +68,7 @@ export async function POST(req: Request) {
         address: String(customer.address).trim(),
         city: String(customer.city).trim(),
       },
-    }).select('id').single();
+    }).select('id, order_number').single();
     if (orderError || !order) throw orderError || new Error('Unable to create order.');
     orderId = order.id;
 
@@ -96,7 +96,7 @@ export async function POST(req: Request) {
       await supabase.from('orders').update({ status: 'failed' }).eq('id', order.id).eq('status', 'pending');
       return NextResponse.json({ message: paystackData.message || 'Paystack could not initialize the payment.' }, { status: 502 });
     }
-    return NextResponse.json({ authorization_url: paystackData.data.authorization_url, reference: paymentReference });
+    return NextResponse.json({ authorization_url: paystackData.data.authorization_url, reference: paymentReference, order_number: order.order_number });
   } catch (error) {
     console.error('Paystack initialization error:', error);
     if (orderId) {

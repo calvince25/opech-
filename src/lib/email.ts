@@ -14,10 +14,14 @@ type OrderItem = {
   name?: string;
   quantity?: number;
   price?: number | string;
+  selectedColor?: string;
+  color?: string;
 };
 
 type OrderRecord = {
   id: string;
+  order_number?: string | null;
+  created_at?: string | null;
   amount: number | string;
   status: string;
   payment_reference?: string | null;
@@ -49,12 +53,18 @@ function formatKes(value: unknown): string {
   return Number(value || 0).toLocaleString('en-KE', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 }
 
+function formatNairobi(value?: string | null): string {
+  if (!value) return 'Not recorded';
+  return new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'long', timeStyle: 'short' }).format(new Date(value)) + ' EAT';
+}
+
 function formatItems(items: OrderItem[] | null | undefined): string {
   if (!items?.length) return '<p style="font-size:15px;line-height:1.6">Product details are available in your order account.</p>';
   const rows = items.map((item) => {
     const quantity = Number(item.quantity || 0);
+    const colour = item.selectedColor || item.color;
     const price = Number(item.price || 0);
-    return `<tr><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4">${escapeHtml(item.name || 'Mells Fashion item')}</td><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4;text-align:center">${quantity}</td><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4;text-align:right">KES ${formatKes(price)}</td><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4;text-align:right">KES ${formatKes(price * quantity)}</td></tr>`;
+    return `<tr><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4">${escapeHtml(item.name || 'Mells Fashion item')}${colour ? `<br><small style="color:#78716c">Colour: ${escapeHtml(colour)}</small>` : ''}</td><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4;text-align:center">${quantity}</td><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4;text-align:right">KES ${formatKes(price)}</td><td style="padding:10px 8px;border-bottom:1px solid #e7e5e4;text-align:right">KES ${formatKes(price * quantity)}</td></tr>`;
   }).join('');
   return `<div style="overflow-x:auto"><table style="width:100%;border-collapse:collapse;font-size:14px"><thead><tr style="background:#f5f2eb"><th style="padding:10px 8px;text-align:left">Item</th><th style="padding:10px 8px;text-align:center">Qty</th><th style="padding:10px 8px;text-align:right">Unit price</th><th style="padding:10px 8px;text-align:right">Line total</th></tr></thead><tbody>${rows}</tbody></table></div>`;
 }
@@ -102,7 +112,7 @@ async function sendResendEmail(to: string, subject: string, html: string): Promi
 async function getOrder(supabase: SupabaseClient, orderId: string): Promise<OrderRecord | null> {
   const { data, error } = await supabase
     .from('orders')
-    .select('id, amount, status, payment_reference, payment_verified_at, customer_id, items, shipping_address')
+    .select('id, order_number, created_at, amount, status, payment_reference, payment_verified_at, customer_id, items, shipping_address')
     .eq('id', orderId)
     .maybeSingle();
   if (error) {
@@ -226,12 +236,12 @@ function paidOrderHtml(order: OrderRecord, heading: string, includeAccountLink: 
   const accountLink = includeAccountLink
     ? `<p style="font-size:15px;line-height:1.6"><a href="${escapeHtml(`${SITE_URL}/dashboard`)}" style="color:#1c1917;font-weight:700">View your order in your Mells Fashion account</a></p>`
     : '';
-  return emailLayout(heading, `<p style="font-size:16px;line-height:1.6">Hello ${escapeHtml(customerName)},</p><p style="font-size:15px;line-height:1.6">Your payment has been verified successfully by Paystack. Your order is confirmed.</p><p style="font-size:15px;line-height:1.6"><strong>Order number:</strong> ${escapeHtml(order.id)}<br><strong>Payment status:</strong> Paid<br><strong>Total amount paid:</strong> KES ${formatKes(order.amount)}<br><strong>Payment reference:</strong> ${escapeHtml(order.payment_reference || 'Recorded securely')}</p>${formatItems(order.items)}${deliveryDetails(shipping)}${accountLink}`);
+  return emailLayout(heading, `<p style="font-size:16px;line-height:1.6">Hello ${escapeHtml(customerName)},</p><p style="font-size:15px;line-height:1.6">Your payment has been verified successfully by Paystack. Your order is confirmed.</p><p style="font-size:15px;line-height:1.6"><strong>Order number:</strong> ${escapeHtml(order.order_number || order.id)}<br><strong>Order placed:</strong> ${formatNairobi(order.created_at)}<br><strong>Payment verified:</strong> ${formatNairobi(order.payment_verified_at)}<br><strong>Payment status:</strong> Paid<br><strong>Total amount paid:</strong> KES ${formatKes(order.amount)}<br><strong>Payment reference:</strong> ${escapeHtml(order.payment_reference || 'Recorded securely')}</p>${formatItems(order.items)}${deliveryDetails(shipping)}${accountLink}`);
 }
 
 function adminOrderHtml(order: OrderRecord): string {
   const shipping = order.shipping_address;
-  return emailLayout('New paid order', `<p style="font-size:15px;line-height:1.6"><strong>Order number:</strong> ${escapeHtml(order.id)}<br><strong>Payment status:</strong> Paid<br><strong>Total amount:</strong> KES ${formatKes(order.amount)}<br><strong>Customer email:</strong> ${escapeHtml(shipping?.email || 'Not provided')}<br><strong>Customer phone:</strong> ${escapeHtml(shipping?.phone || 'Not provided')}</p>${formatItems(order.items)}${deliveryDetails(shipping)}<p style="font-size:15px;line-height:1.6"><a href="${escapeHtml(`${SITE_URL}/admin`)}" style="color:#1c1917;font-weight:700">Open the admin dashboard</a></p>`);
+  return emailLayout('New paid order', `<p style="font-size:15px;line-height:1.6"><strong>Order number:</strong> ${escapeHtml(order.order_number || order.id)}<br><strong>Order placed:</strong> ${formatNairobi(order.created_at)}<br><strong>Payment verified:</strong> ${formatNairobi(order.payment_verified_at)}<br><strong>Payment status:</strong> Paid<br><strong>Total amount:</strong> KES ${formatKes(order.amount)}<br><strong>Customer email:</strong> ${escapeHtml(shipping?.email || 'Not provided')}<br><strong>Customer phone:</strong> ${escapeHtml(shipping?.phone || 'Not provided')}</p>${formatItems(order.items)}${deliveryDetails(shipping)}<p style="font-size:15px;line-height:1.6"><a href="${escapeHtml(`${SITE_URL}/admin`)}" style="color:#1c1917;font-weight:700">Open the admin dashboard</a></p>`);
 }
 
 export async function sendPaidOrderEmails(supabase: SupabaseClient, orderId: string) {
@@ -247,7 +257,7 @@ export async function sendPaidOrderEmails(supabase: SupabaseClient, orderId: str
     supabase,
     order.id,
     'payment_confirmation',
-    `Order confirmed — ${order.id}`,
+    `Order confirmed — ${order.order_number || order.id}`,
     paidOrderHtml(order, 'Your order is confirmed', Boolean(order.customer_id)),
     customerEmail,
   );
@@ -255,7 +265,7 @@ export async function sendPaidOrderEmails(supabase: SupabaseClient, orderId: str
     supabase,
     order.id,
     'administrator_order_notification',
-    `New paid order — ${order.id}`,
+    `New paid order — ${order.order_number || order.id}`,
     adminOrderHtml(order),
     administratorEmail,
   );
@@ -267,8 +277,8 @@ export async function sendDeliveryUpdateEmail(supabase: SupabaseClient, orderId:
   const shipping = order?.shipping_address;
   if (!order || !shipping?.email) return false;
   const readableStatus = status.replaceAll('_', ' ');
-  const html = emailLayout('Your order status has changed', `<p style="font-size:16px;line-height:1.6">Hello ${escapeHtml(shipping.name || 'there')},</p><p style="font-size:16px;line-height:1.6">Order <strong>${escapeHtml(order.id)}</strong> is now marked as <strong>${escapeHtml(readableStatus)}</strong>.</p><p style="font-size:16px;line-height:1.6">Reply to this email if you need help with your delivery.</p>`);
-  return sendOnce(supabase, order.id, `delivery_update:${status}`, `Order update — ${order.id}`, html, shipping.email);
+  const html = emailLayout('Your order status has changed', `<p style="font-size:16px;line-height:1.6">Hello ${escapeHtml(shipping.name || 'there')},</p><p style="font-size:16px;line-height:1.6">Order <strong>${escapeHtml(order.order_number || order.id)}</strong> is now marked as <strong>${escapeHtml(readableStatus)}</strong>.</p><p style="font-size:16px;line-height:1.6">Reply to this email if you need help with your delivery.</p>`);
+  return sendOnce(supabase, order.id, `delivery_update:${status}`, `Order update — ${order.order_number || order.id}`, html, shipping.email);
 }
 
 export const transactionalEmailConfig = {

@@ -149,6 +149,7 @@ export default function CheckoutPage() {
 
           <div className="bg-white rounded-2xl p-6 border border-stone-100 text-left space-y-2">
             <p className="text-[10px] font-bold uppercase tracking-widest text-stone-400 mb-3">Order Summary</p>
+            {orderId && <p className="text-sm font-semibold text-stone-900 mb-3">Order number: {orderId}</p>}
             {successItems.map((item, i) => (
               <div key={i} className="flex justify-between text-sm">
                 <span className="text-stone-700">{item.name}</span>

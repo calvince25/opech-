@@ -9,6 +9,8 @@ import { useCart } from '@/providers/CartProvider';
 
 interface Order {
   id: string;
+  order_number?: string | null;
+  payment_verified_at?: string | null;
   created_at: string;
   amount: number;
   status: string;
@@ -40,7 +42,7 @@ export default function DashboardPage() {
 
         const { data: orderData } = await supabase
           .from('orders')
-          .select('id, created_at, amount, status, items')
+          .select('id, order_number, created_at, payment_verified_at, amount, status, items')
           .eq('customer_id', session.user.id)
           .order('created_at', { ascending: false });
 
@@ -142,8 +144,9 @@ export default function DashboardPage() {
                 ) : orders.map(order => (
                   <div key={order.id} className="px-8 py-6 flex items-center justify-between gap-4">
                     <div>
-                      <p className="text-sm font-semibold text-stone-900">Order #{order.id.slice(-8).toUpperCase()}</p>
-                      <p className="text-xs text-stone-400 font-light mt-1">{new Date(order.created_at).toLocaleDateString('en-KE', { day: 'numeric', month: 'long', year: 'numeric' })}</p>
+                      <p className="text-sm font-semibold text-stone-900">{order.order_number || `Order #${order.id.slice(-8).toUpperCase()}`}</p>
+                      <p className="text-xs text-stone-400 font-light mt-1">Placed: {new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.created_at))} EAT</p>
+                      <p className="text-xs text-emerald-700 font-light mt-1">Payment: {order.payment_verified_at ? `${new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.payment_verified_at))} EAT` : 'Awaiting verification'}</p>
                     </div>
                     <div className="text-right">
                       <p className="text-sm font-bold text-stone-900">KSh {(order.amount || 0).toLocaleString()}</p>

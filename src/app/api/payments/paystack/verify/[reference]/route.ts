@@ -19,7 +19,7 @@ export async function GET(_req: Request, { params }: { params: Promise<{ referen
     }
     const result = await settleVerifiedOrder(supabase, transaction);
     await sendPaidOrderEmails(supabase, result.orderId).catch((error) => console.error('Paid-order emails skipped:', error));
-    return NextResponse.json({ success: true, order: result.orderId, alreadyPaid: result.alreadyPaid });
+    return NextResponse.json({ success: true, order: result.orderId, orderNumber: result.orderNumber, alreadyPaid: result.alreadyPaid });
   } catch (error) {
     console.error('Paystack verification error:', error);
     return NextResponse.json({ success: false, message: 'Payment could not be verified.' }, { status: 400 });

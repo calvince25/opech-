@@ -17,6 +17,9 @@ export default function Admin() {
   const [siteSettings, setSiteSettings] = useState<SiteSettings | null>(null);
   const [orders, setOrders] = useState<any[]>([]);
   const [expandedOrderId, setExpandedOrderId] = useState<string | null>(null);
+  const [orderSearch, setOrderSearch] = useState('');
+  const [orderSearchMessage, setOrderSearchMessage] = useState<string | null>(null);
+  const [orderSearchLoading, setOrderSearchLoading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [actionLoading, setActionLoading] = useState<string | null>(null);
   const [uploadLoading, setUploadLoading] = useState(false);
@@ -27,6 +30,22 @@ export default function Admin() {
   const [productSaveMessage, setProductSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const blogContentRef = useRef<HTMLTextAreaElement>(null);
 
+  const searchOrderByNumber = async () => {
+    const value = orderSearch.trim().toUpperCase();
+    if (!value) { setOrderSearchMessage('Enter an order number such as MF-2026-000001.'); return; }
+    setOrderSearchLoading(true); setOrderSearchMessage(null);
+    const { data, error } = await supabase.from('orders').select('*').ilike('order_number', value).maybeSingle();
+    if (error) setOrderSearchMessage('Search failed. Please try again.');
+    else if (!data) { setOrders([]); setOrderSearchMessage(`No order found for ${value}.`); }
+    else {
+      const { data: events } = await supabase.from('order_events').select('*').eq('order_id', data.id).order('occurred_at', { ascending: true });
+      setOrders([{ ...data, events: events || [] }]); setExpandedOrderId(data.id); setOrderSearchMessage(`Showing ${data.order_number || value}.`);
+    }
+    setOrderSearchLoading(false);
+  };
+
+  const clearOrderSearch = () => { setOrderSearch(''); setOrderSearchMessage(null); fetchData(); };
+
   useEffect(() => {
     fetchData();
   }, []);
@@ -34,14 +53,15 @@ export default function Admin() {
   const fetchData = async () => {
     setLoading(true);
     try {
-      const [profilesRes, blogRes, productsRes, reviewsRes, messagesRes, settingsRes, ordersRes] = await Promise.all([
+      const [profilesRes, blogRes, productsRes, reviewsRes, messagesRes, settingsRes, ordersRes, eventsRes] = await Promise.all([
         supabase.from('profiles').select('*').order('created_at', { ascending: false }),
         supabase.from('blog_posts').select('*').order('created_at', { ascending: false }),
         supabase.from('products').select('*').order('created_at', { ascending: false }),
         supabase.from('reviews').select('*').order('created_at', { ascending: false }),
         supabase.from('contact_messages').select('*').order('created_at', { ascending: false }),
         supabase.from('site_settings').select('*').eq('id', 1).single(),
-        supabase.from('orders').select('*').order('created_at', { ascending: false })
+        supabase.from('orders').select('*').order('created_at', { ascending: false }),
+        supabase.from('order_events').select('*').order('occurred_at', { ascending: true })
       ]);
 
       if (profilesRes.data) setProfiles(profilesRes.data);
@@ -50,7 +70,10 @@ export default function Admin() {
       if (reviewsRes.data) setReviews(reviewsRes.data);
       if (messagesRes.data) setMessages(messagesRes.data);
       if (settingsRes.data) setSiteSettings(settingsRes.data);
-      if (ordersRes.data) setOrders(ordersRes.data);
+      if (ordersRes.data) {
+        const events = eventsRes.data || [];
+        setOrders(ordersRes.data.map((order: any) => ({ ...order, events: events.filter((event: any) => event.order_id === order.id) })));
+      }
     } catch (err) {
       console.error('Error fetching admin data:', err);
     } finally {
@@ -656,6 +679,15 @@ export default function Admin() {
               ))}
             </div>
 
+            <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden mb-6 p-6">
+              <div className="flex flex-col md:flex-row gap-3">
+                <input value={orderSearch} onChange={(event) => setOrderSearch(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') void searchOrderByNumber(); }} placeholder="MF-2026-000001" aria-label="Search Order by Number" className="flex-1 border border-stone-200 px-4 py-3 text-sm uppercase tracking-widest" />
+                <button onClick={() => void searchOrderByNumber()} disabled={orderSearchLoading} className="bg-stone-900 text-white px-6 py-3 text-[10px] font-bold uppercase tracking-widest">{orderSearchLoading ? 'Searching…' : 'Search Order by Number'}</button>
+                <button onClick={clearOrderSearch} className="border border-stone-300 px-5 py-3 text-[10px] font-bold uppercase tracking-widest">Clear</button>
+              </div>
+              {orderSearchMessage && <p role="status" className="mt-3 text-sm text-stone-600">{orderSearchMessage}</p>}
+            </div>
+
             <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
               <div className="p-6 border-b border-stone-100 flex items-center justify-between">
                 <h3 className="font-serif font-bold">Recent Orders</h3>
@@ -665,7 +697,7 @@ export default function Admin() {
                 <table className="w-full text-left text-sm">
                   <thead className="bg-stone-50 text-stone-500 font-medium">
                     <tr>
-                      <th className="px-6 py-4">Order ID</th>
+                      <th className="px-6 py-4">Order Number</th>
                       <th className="px-6 py-4">Customer</th>
                       <th className="px-6 py-4">Product</th>
                       <th className="px-6 py-4">Delivery Phone Number</th>
@@ -691,7 +723,7 @@ export default function Admin() {
                             className="hover:bg-stone-50 transition-colors cursor-pointer"
                             aria-expanded={isExpanded}
                           >
-                            <td className="px-6 py-4 font-medium break-words max-w-[120px]">{order.id.slice(0, 8)}...</td>
+                            <td className="px-6 py-4 font-medium break-words max-w-[120px]">{order.order_number || `${order.id.slice(0, 8)}...`}</td>
                             <td className="px-6 py-4">{customerName}</td>
                             <td className="px-6 py-4 max-w-[200px] truncate">{order.items?.map((i: any) => i.name).join(', ')}</td>
                             <td className="px-6 py-4">{deliveryPhone || <span className="text-stone-400 italic">Not recorded</span>}</td>
@@ -744,6 +776,10 @@ export default function Admin() {
                             <tr className="bg-stone-50/70">
                               <td colSpan={7} className="px-6 py-5">
                                 <div className="grid grid-cols-1 md:grid-cols-2 gap-x-10 gap-y-3 text-sm">
+                                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Payment</span><p className="text-stone-800">{order.status === 'paid' || order.status === 'completed' ? 'Verified / Paid' : 'Not verified'}</p></div>
+                                  <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Payment verified (EAT)</span><p className="text-stone-800">{order.payment_verified_at ? new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(order.payment_verified_at)) : 'Not recorded'}</p></div>
+                                  <div className="md:col-span-2"><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Products</span><div className="mt-1 space-y-1">{(order.items || []).map((item: any, index: number) => <p key={index} className="text-stone-800">{item.name || 'Item'} × {item.quantity || 0} — KES {Number(item.price || 0).toLocaleString()}{(item.selectedColor || item.color) ? ` · Colour: ${item.selectedColor || item.color}` : ''}</p>)}</div></div>
+                                  <div className="md:col-span-2 border-t border-stone-200 pt-3 mt-2"><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Order history</span><div className="mt-2 space-y-1">{(order.events || []).map((event: any) => <p key={event.id} className="text-xs text-stone-600">{new Intl.DateTimeFormat('en-KE', { timeZone: 'Africa/Nairobi', dateStyle: 'medium', timeStyle: 'short' }).format(new Date(event.occurred_at))} EAT — {event.event_type === 'status_changed' ? `${event.from_status || '—'} → ${event.to_status || '—'}` : event.event_type.replace('_', ' ')}</p>)}</div></div>
                                   <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Full Name</span><p className="text-stone-800">{shipping.name || 'Not recorded'}</p></div>
                                   <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Delivery Phone Number</span><p className="text-stone-800">{deliveryPhone || 'Not recorded on this order'}</p></div>
                                   <div><span className="text-[10px] font-bold uppercase tracking-widest text-stone-400">Email</span><p className="text-stone-800 break-all">{shipping.email || 'Not recorded'}</p></div>

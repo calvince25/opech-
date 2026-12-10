@@ -19,6 +19,7 @@ type Order = {
   amount: number | string;
   status: string;
   payment_reference: string | null;
+  order_number: string | null;
 };
 
 export function getAdminClient(): SupabaseClient {
@@ -67,7 +68,7 @@ export async function verifyPaystackTransaction(reference: string): Promise<Pays
 export async function settleVerifiedOrder(
   supabase: SupabaseClient,
   transaction: PaystackTransaction,
-): Promise<{ orderId: string; alreadyPaid: boolean }> {
+): Promise<{ orderId: string; orderNumber: string | null; alreadyPaid: boolean }> {
   const reference = transaction.reference;
   const orderId = transaction.metadata?.order_id;
   if (
@@ -83,7 +84,7 @@ export async function settleVerifiedOrder(
 
   const { data: order, error: orderError } = await supabase
     .from('orders')
-    .select('id, amount, status, payment_reference')
+    .select('id, order_number, amount, status, payment_reference')
     .eq('id', orderId)
     .eq('payment_reference', reference)
     .single<Order>();
@@ -99,7 +100,7 @@ export async function settleVerifiedOrder(
     // rare interruption between marking an order paid and committing stock.
     const { error: alreadyPaidCommitError } = await supabase.rpc('commit_order_inventory', { p_order_id: order.id });
     if (alreadyPaidCommitError) throw alreadyPaidCommitError;
-    return { orderId: order.id, alreadyPaid: true };
+    return { orderId: order.id, orderNumber: order.order_number, alreadyPaid: true };
   }
 
   // The status predicate makes callback/webhook retries and concurrent delivery idempotent.
@@ -110,7 +111,7 @@ export async function settleVerifiedOrder(
       payment_provider: 'paystack',
       payment_channel: transaction.channel || null,
       payment_transaction_id: transaction.id ? String(transaction.id) : null,
-      payment_verified_at: new Date().toISOString(),
+      payment_verified_at: transaction.paid_at || new Date().toISOString(),
     })
     .eq('id', order.id)
     .eq('payment_reference', reference)
@@ -120,10 +121,10 @@ export async function settleVerifiedOrder(
   if (updateError) throw updateError;
 
   // A second delivery sees the already-paid order and returns successfully.
-  if (!updated) return { orderId: order.id, alreadyPaid: true };
+  if (!updated) return { orderId: order.id, orderNumber: order.order_number, alreadyPaid: true };
   const { error: commitError } = await supabase.rpc('commit_order_inventory', { p_order_id: order.id });
   if (commitError) throw commitError;
-  return { orderId: order.id, alreadyPaid: false };
+  return { orderId: order.id, orderNumber: order.order_number, alreadyPaid: false };
 }
 
 export async function releaseOrderInventory(supabase: SupabaseClient, orderId: string, expired = false): Promise<void> {
