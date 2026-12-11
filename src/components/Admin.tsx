@@ -1,7 +1,7 @@
 import React, { useState, useEffect, useRef } from 'react';
 import { motion } from 'motion/react';
 import { useRouter } from 'next/navigation';
-import { LayoutDashboard, ShoppingBag, Users, Settings, Plus, Search, MoreVertical, TrendingUp, Package, DollarSign, Star, FileText, Check, X, Loader2, Mail, Trash2, Edit2, Shield, ShieldCheck, ShieldAlert, Menu, Bold, Heading2, Heading3, List, Link2, Type, Printer, Download } from 'lucide-react';
+import { LayoutDashboard, ShoppingBag, Users, Settings, Plus, Search, MoreVertical, TrendingUp, Clock, Package, DollarSign, Star, FileText, Check, X, Loader2, Mail, Trash2, Edit2, Shield, ShieldCheck, ShieldAlert, Menu, Bold, Heading2, Heading3, List, Link2, Type, Printer, Download } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { uploadFile } from '../lib/storage';
 import { Profile, BlogPost, Review, ContactMessage, Product, SiteSettings } from '../types';
@@ -9,6 +9,7 @@ import { Profile, BlogPost, Review, ContactMessage, Product, SiteSettings } from
 export default function Admin() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('dashboard');
+  const [orderFilter, setOrderFilter] = useState<'all' | 'paid' | 'pending' | 'processing' | 'completed'>('all');
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [blogPosts, setBlogPosts] = useState<BlogPost[]>([]);
   const [products, setProducts] = useState<Product[]>([]);
@@ -506,11 +507,29 @@ export default function Admin() {
     setActionLoading(null);
   };
 
+  const lowStockProducts = products.filter((product) => product.stock_quantity != null && Number(product.stock_quantity) <= 3);
+  const visibleOrders = orderFilter === 'all' ? orders : orders.filter((order) => orderFilter === 'completed' ? ['completed', 'delivered'].includes(order.status) : order.status === orderFilter);
   const stats = [
-    { label: 'Total Sales', value: `KES ${orders.filter(o => o.status === 'paid' || o.status === 'completed').reduce((acc, curr) => acc + Number(curr.amount), 0).toLocaleString()}`, icon: DollarSign, color: 'text-green-600', bg: 'bg-green-50', tab: 'dashboard' },
-    { label: 'Orders', value: orders.length.toString(), icon: ShoppingBag, color: 'text-blue-600', bg: 'bg-blue-50', tab: 'dashboard' },
-    { label: 'Products', value: products.length.toString(), icon: Package, color: 'text-purple-600', bg: 'bg-purple-50', tab: 'products' },
-    { label: 'Customers', value: profiles.length.toString(), icon: Users, color: 'text-orange-600', bg: 'bg-orange-50', tab: 'customers' },
+    { label: 'Net sales', value: `KES ${orders.filter(o => o.status === 'paid' || o.status === 'completed').reduce((acc, curr) => acc + Number(curr.amount), 0).toLocaleString()}`, icon: DollarSign, color: 'text-emerald-700', bg: 'bg-emerald-50', tab: 'dashboard' },
+    { label: 'Total orders', value: orders.length.toString(), icon: ShoppingBag, color: 'text-sky-700', bg: 'bg-sky-50', tab: 'dashboard' },
+    { label: 'Products', value: products.length.toString(), icon: Package, color: 'text-violet-700', bg: 'bg-violet-50', tab: 'products' },
+    { label: 'Customers', value: profiles.length.toString(), icon: Users, color: 'text-amber-700', bg: 'bg-amber-50', tab: 'customers' },
+    { label: 'Low stock', value: lowStockProducts.length.toString(), icon: TrendingUp, color: 'text-rose-700', bg: 'bg-rose-50', tab: 'products' },
+  ];
+  const navigationGroups = [
+    { label: 'Workspace', items: [{ id: 'dashboard', label: 'Overview', icon: LayoutDashboard }] },
+    { label: 'Sales & orders', items: [
+      { id: 'all-orders', label: 'All orders', icon: ShoppingBag, filter: 'all' as const },
+      { id: 'paid-orders', label: 'Paid orders', icon: Check, filter: 'paid' as const },
+      { id: 'pending-orders', label: 'Pending orders', icon: Clock, filter: 'pending' as const },
+      { id: 'processing-orders', label: 'Processing', icon: Loader2, filter: 'processing' as const },
+      { id: 'completed-orders', label: 'Completed / delivered', icon: Check, filter: 'completed' as const },
+    ] },
+    { label: 'Catalog', items: [{ id: 'products', label: 'Product management', icon: Package }] },
+    { label: 'Customers', items: [{ id: 'customers', label: 'Customer directory', icon: Users }] },
+    { label: 'Marketing & content', items: [{ id: 'blog', label: 'Blog / journal', icon: FileText }, { id: 'reviews', label: 'Customer reviews', icon: Star }] },
+    { label: 'Communications', items: [{ id: 'messages', label: 'Contact messages', icon: Mail }] },
+    { label: 'Store configuration', items: [{ id: 'settings', label: 'Store settings', icon: Settings }] },
   ];
 
   if (loading) {
@@ -533,7 +552,7 @@ export default function Admin() {
 
       {/* Premium Dark Sidebar */}
       <aside className={`
-        w-64 bg-stone-950 min-h-screen flex flex-col fixed top-0 left-0 h-full z-40 transition-transform duration-300 ease-in-out
+        w-72 bg-[#1e1c19] min-h-screen flex flex-col fixed top-0 left-0 h-full z-40 transition-transform duration-300 ease-in-out
         ${isSidebarOpen ? 'translate-x-0' : '-translate-x-full'}
         md:translate-x-0 md:flex
       `}>
@@ -549,36 +568,23 @@ export default function Admin() {
             <X className="w-5 h-5" />
           </button>
         </div>
-        <nav className="flex-1 py-8">
-          {[
-            { id: 'dashboard', label: 'Dashboard', icon: LayoutDashboard },
-            { id: 'products', label: 'Inventory', icon: Package },
-            { id: 'blog', label: 'Journal', icon: FileText },
-            { id: 'reviews', label: 'Reviews', icon: Star },
-            { id: 'messages', label: 'Messages', icon: Mail },
-            { id: 'customers', label: 'Members', icon: Users },
-            { id: 'settings', label: 'Workshop', icon: Settings },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => {
-                setActiveTab(item.id);
-                setIsSidebarOpen(false);
-              }}
-              className={`w-full flex items-center gap-4 px-8 py-4 text-xs font-bold transition-all uppercase tracking-widest ${
-                activeTab === item.id 
-                  ? 'bg-white text-stone-950' 
-                  : 'text-stone-400 hover:text-white hover:bg-white/5'
-              }`}
-            >
-              <item.icon className="w-4 h-4 flex-shrink-0" />
-              {item.label}
-            </button>
+        <nav className="flex-1 overflow-y-auto px-4 py-7 space-y-7">
+          {navigationGroups.map((group) => (
+            <div key={group.label}>
+              <p className="px-4 mb-2 text-[9px] font-bold uppercase tracking-[0.24em] text-stone-500">{group.label}</p>
+              <div className="space-y-1">
+                {group.items.map((item) => (
+                  <button key={item.id} onClick={() => { setActiveTab(item.id === 'all-orders' || item.id.endsWith('-orders') ? 'dashboard' : item.id); if (item.filter) setOrderFilter(item.filter); setIsSidebarOpen(false); }} className={`w-full flex items-center gap-3 px-4 py-3 text-left text-[11px] font-bold transition-colors uppercase tracking-[0.12em] border-l-2 ${activeTab === item.id || (item.filter && activeTab === 'dashboard' && orderFilter === item.filter) ? 'border-white bg-white text-stone-950' : 'border-transparent text-stone-400 hover:border-stone-600 hover:bg-white/5 hover:text-white'}`}>
+                    <item.icon className="w-4 h-4 flex-shrink-0" />{item.label}
+                  </button>
+                ))}
+              </div>
+            </div>
           ))}
         </nav>
         <div className="p-8 border-t border-white/5">
           <div className="flex items-center gap-3">
-            <div className="w-8 h-8 rounded-full bg-stone-800 flex items-center justify-center">
+            <div className="w-8 h-8 rounded-lg bg-stone-800 flex items-center justify-center">
               <ShieldCheck className="w-4 h-4 text-stone-400" />
             </div>
             <span className="text-[10px] font-bold text-stone-500 uppercase tracking-widest">Verified Admin</span>
@@ -587,7 +593,7 @@ export default function Admin() {
       </aside>
 
       {/* Main Content */}
-      <main className="flex-1 md:ml-64 p-6 md:p-10 lg:p-16">
+      <main className="flex-1 md:ml-72 p-4 sm:p-6 md:p-10 lg:p-14">
         {/* Mobile Header */}
         <div className="md:hidden flex items-center justify-between mb-4 pb-4 border-b border-stone-200">
           <div className="flex items-center gap-3">
@@ -599,52 +605,32 @@ export default function Admin() {
             </button>
             <p className="text-sm font-serif italic text-stone-900">Maison d'Admin</p>
           </div>
-          <div className="w-8 h-8 rounded-full bg-stone-100 flex items-center justify-center">
+          <div className="w-8 h-8 rounded-lg bg-stone-100 flex items-center justify-center">
             <ShieldCheck className="w-4 h-4 text-stone-400" />
           </div>
         </div>
 
-        {/* New: Mobile Horizontal One-Click Navigation */}
-        <div className="md:hidden flex overflow-x-auto gap-2 pb-6 no-scrollbar -mx-2 px-2 scroll-smooth">
-          {[
-            { id: 'dashboard', label: 'Dash', icon: LayoutDashboard },
-            { id: 'products', label: 'Inv', icon: Package },
-            { id: 'blog', label: 'Journal', icon: FileText },
-            { id: 'reviews', label: 'Stars', icon: Star },
-            { id: 'messages', label: 'Inbox', icon: Mail },
-            { id: 'customers', label: 'Users', icon: Users },
-            { id: 'settings', label: 'Tools', icon: Settings },
-          ].map((item) => (
-            <button
-              key={item.id}
-              onClick={() => setActiveTab(item.id)}
-              className={`flex-shrink-0 flex flex-col items-center justify-center gap-1.5 px-6 py-4 rounded-2xl transition-all border ${
-                activeTab === item.id 
-                  ? 'bg-stone-950 text-white border-stone-950 shadow-lg' 
-                  : 'bg-white text-stone-500 border-stone-100 hover:border-stone-200'
-              }`}
-            >
-              <item.icon className={`w-5 h-5 ${activeTab === item.id ? 'text-white' : 'text-stone-400'}`} />
-              <span className="text-[10px] font-bold uppercase tracking-tight">{item.label}</span>
-            </button>
+        <div className="md:hidden grid grid-cols-2 gap-2 pb-6">
+          {[{ id: 'dashboard', label: 'Overview', icon: LayoutDashboard }, { id: 'products', label: 'Catalog', icon: Package }, { id: 'customers', label: 'Customers', icon: Users }, { id: 'messages', label: 'Messages', icon: Mail }].map((item) => (
+            <button key={item.id} onClick={() => setActiveTab(item.id)} className={`flex items-center gap-2 px-3 py-3 border text-left text-[10px] font-bold uppercase tracking-widest ${activeTab === item.id ? 'bg-stone-950 text-white border-stone-950' : 'bg-white text-stone-600 border-stone-200'}`}><item.icon className="w-4 h-4" />{item.label}</button>
           ))}
         </div>
         <header className="flex flex-col md:flex-row md:items-center justify-between gap-6 mb-12">
           <div>
-            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-[0.3em] mb-2 block">Management</span>
-            <h1 className="text-4xl lg:text-5xl font-serif text-stone-900 capitalize italic lowercase">
-              {activeTab === 'dashboard' ? 'Overview' : activeTab}
+            <span className="text-[10px] font-bold text-stone-400 uppercase tracking-[0.28em] mb-2 block">Mells Fashion CMS / {activeTab === 'dashboard' ? 'Sales & orders' : activeTab}</span>
+            <h1 className="text-3xl sm:text-4xl lg:text-5xl font-serif text-stone-900 capitalize">
+              {activeTab === 'dashboard' ? 'Overview' : activeTab === 'products' ? 'Product management' : activeTab}
             </h1>
           </div>
           
           <div className="flex gap-4">
             {activeTab === 'products' && !showProductModal && (
-              <button onClick={() => handleOpenProductModal()} className="px-8 py-3 bg-stone-900 text-white rounded-full text-[10px] font-bold uppercase tracking-widest hover:bg-stone-800 transition-all shadow-xl">
+              <button onClick={() => handleOpenProductModal()} className="px-8 py-3 bg-stone-900 text-white rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-stone-800 transition-all shadow-xl">
                 + Nouveau Produit
               </button>
             )}
             {activeTab === 'blog' && !showBlogModal && (
-              <button onClick={() => handleOpenBlogModal()} className="px-8 py-3 bg-stone-900 text-white rounded-full text-[10px] font-bold uppercase tracking-widest hover:bg-stone-800 transition-all shadow-xl">
+              <button onClick={() => handleOpenBlogModal()} className="px-8 py-3 bg-stone-900 text-white rounded-lg text-[10px] font-bold uppercase tracking-widest hover:bg-stone-800 transition-all shadow-xl">
                 + Nouveau Journal
               </button>
             )}
@@ -668,7 +654,7 @@ export default function Admin() {
                 <button 
                   key={stat.label} 
                   onClick={() => setActiveTab(stat.tab)}
-                  className="group bg-white p-6 md:p-8 rounded-2xl md:rounded-3xl border border-stone-100 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all text-left"
+                  className="group bg-white p-6 md:p-8 rounded-2xl md:rounded-2xl border border-stone-100 shadow-sm hover:shadow-2xl hover:-translate-y-1 transition-all text-left"
                 >
                   <div className={`w-10 h-10 md:w-12 md:h-12 ${stat.bg} ${stat.color} rounded-xl md:rounded-2xl flex items-center justify-center mb-4 md:mb-6 transition-transform group-hover:scale-110`}>
                     <stat.icon className="w-5 h-5 md:w-6 md:h-6" />
@@ -677,6 +663,10 @@ export default function Admin() {
                   <p className="text-xl md:text-3xl font-serif text-stone-900 tracking-tight">{stat.value}</p>
                 </button>
               ))}
+            </div>
+
+            <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
+              {[['all', 'All orders'], ['paid', 'Paid'], ['pending', 'Pending'], ['completed', 'Completed']].map(([value, label]) => <button key={value} onClick={() => setOrderFilter(value as any)} className={`border px-4 py-3 text-left text-[10px] font-bold uppercase tracking-widest ${orderFilter === value ? 'border-stone-950 bg-stone-950 text-white' : 'border-stone-200 bg-white text-stone-500 hover:border-stone-500'}`}>{label}<span className="block mt-1 text-lg font-serif normal-case tracking-normal">{value === 'all' ? orders.length : value === 'completed' ? orders.filter(o => ['completed', 'delivered'].includes(o.status)).length : orders.filter(o => o.status === value).length}</span></button>)}
             </div>
 
             <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden mb-6 p-6">
@@ -691,7 +681,7 @@ export default function Admin() {
             <div className="bg-white rounded-xl border border-stone-200 shadow-sm overflow-hidden">
               <div className="p-6 border-b border-stone-100 flex items-center justify-between">
                 <h3 className="font-serif font-bold">Recent Orders</h3>
-                <button className="text-stone-500 text-sm hover:text-stone-800">View All</button>
+                <button onClick={() => setOrderFilter('all')} className="text-[10px] font-bold uppercase tracking-widest text-stone-500 hover:text-stone-900">View all orders</button>
               </div>
               <div className="overflow-x-auto">
                 <table className="w-full text-left text-sm">
@@ -707,11 +697,11 @@ export default function Admin() {
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-stone-100">
-                    {orders.length === 0 ? (
+                    {visibleOrders.length === 0 ? (
                       <tr>
                         <td colSpan={7} className="px-6 py-8 text-center text-stone-500">No orders yet.</td>
                       </tr>
-                    ) : orders.map((order) => {
+                    ) : visibleOrders.map((order) => {
                       const shipping = order.shipping_address && typeof order.shipping_address === 'object' ? order.shipping_address : {};
                       const customerName = String(shipping.name || 'Customer').trim().split(/\s+/)[0] || 'Customer';
                       const deliveryPhone = String(shipping.phone || '').trim();
@@ -729,7 +719,7 @@ export default function Admin() {
                             <td className="px-6 py-4">{deliveryPhone || <span className="text-stone-400 italic">Not recorded</span>}</td>
                             <td className="px-6 py-4">KES {Number(order.amount).toLocaleString()}</td>
                             <td className="px-6 py-4">
-                              <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                              <span className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
                                 order.status === 'paid' ? 'bg-green-100 text-green-700' :
                                 order.status === 'completed' ? 'bg-blue-100 text-blue-700' :
                                 order.status === 'pending' ? 'bg-amber-100 text-amber-700' :
@@ -869,7 +859,7 @@ export default function Admin() {
                           <button 
                             type="button"
                             onClick={() => { setSelectedFile(null); setImagePreview(null); setProductForm({ ...productForm, image_url: '' }); }}
-                            className="absolute top-2 right-2 p-2 bg-white/80 backdrop-blur-sm text-red-600 rounded-full hover:bg-white transition-all shadow-lg"
+                            className="absolute top-2 right-2 p-2 bg-white/80 backdrop-blur-sm text-red-600 rounded-lg hover:bg-white transition-all shadow-lg"
                           >
                             <Trash2 className="w-4 h-4" />
                           </button>
@@ -1257,8 +1247,8 @@ export default function Admin() {
                             <td className="px-8 py-4 font-serif font-medium text-stone-900">{post.title}</td>
                             <td className="px-8 py-4 font-mono text-xs text-stone-400">/{post.slug}</td>
                             <td className="px-8 py-4">
-                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[10px] font-bold uppercase tracking-widest bg-emerald-100 text-emerald-700">
-                                  <div className="w-1 h-1 rounded-full bg-emerald-500" /> Published
+                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-emerald-100 text-emerald-700">
+                                  <div className="w-1 h-1 rounded-lg bg-emerald-500" /> Published
                                </span>
                             </td>
                             <td className="px-8 py-4">
@@ -1311,7 +1301,7 @@ export default function Admin() {
                       </td>
                       <td className="px-6 py-4 text-stone-500 max-w-xs truncate">{review.comment}</td>
                       <td className="px-6 py-4">
-                        <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        <span className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
                           review.status === 'published' ? 'bg-green-100 text-green-700' : 'bg-amber-100 text-amber-700'
                         }`}>
                           {review.status}
@@ -1363,7 +1353,7 @@ export default function Admin() {
                       <td className="px-6 py-4">{msg.subject}</td>
                       <td className="px-6 py-4">{new Date(msg.created_at).toLocaleDateString()}</td>
                       <td className="px-6 py-4">
-                        <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                        <span className={`px-2 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
                           msg.status === 'unread' ? 'bg-blue-100 text-blue-700' : 'bg-stone-100 text-stone-500'
                         }`}>
                           {msg.status}
@@ -1410,7 +1400,7 @@ export default function Admin() {
                   <td className="px-6 py-4">
                     <div className="flex items-center gap-2 flex-wrap">
                       {/* Role Badge */}
-                      <span className={`px-3 py-1 rounded-full text-[10px] font-bold uppercase tracking-wider ${
+                      <span className={`px-3 py-1 rounded-lg text-[10px] font-bold uppercase tracking-wider ${
                         p.role === 'admin' 
                           ? 'bg-purple-100 text-purple-700' 
                           : 'bg-stone-100 text-stone-500'
