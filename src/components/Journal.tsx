@@ -21,6 +21,7 @@ const Journal: React.FC<JournalProps> = ({ fullPage = false }) => {
       let query = supabase
         .from('blog_posts')
         .select('*')
+        .eq('status', 'published')
         .order('created_at', { ascending: false });
       
       if (!fullPage) {

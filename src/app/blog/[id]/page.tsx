@@ -14,7 +14,7 @@ export async function generateMetadata(
   { params }: Props
 ): Promise<Metadata> {
   const id = (await params).id;
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('id', id).single();
+  const { data: post } = await supabase.from('blog_posts').select('*').eq('id', id).eq('status', 'published').single();
 
   if (!post) {
     return { title: 'Post Not Found' };
@@ -35,7 +35,7 @@ export async function generateMetadata(
 
 export default async function BlogPostPage({ params }: Props) {
   const id = (await params).id;
-  const { data: post } = await supabase.from('blog_posts').select('*').eq('id', id).single();
+  const { data: post } = await supabase.from('blog_posts').select('*').eq('id', id).eq('status', 'published').single();
 
   if (!post) {
     notFound();

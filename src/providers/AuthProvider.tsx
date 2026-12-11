@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect, useCallback } from 'react';
+import React, { createContext, useContext, useState, useEffect, useCallback, useRef } from 'react';
 import { supabase } from '../lib/supabase';
 import { Profile } from '../types';
 
@@ -18,6 +18,8 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [user, setUser] = useState<any>(null);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [loading, setLoading] = useState(true);
+  const userRef = useRef<any>(null);
+  const profileRef = useRef<Profile | null>(null);
 
   const ensureProfile = useCallback(async (authUser: any) => {
     const { data: existingProfile } = await supabase
@@ -27,6 +29,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .maybeSingle();
 
     if (existingProfile) {
+      profileRef.current = existingProfile;
       setProfile(existingProfile);
       return;
     }
@@ -48,15 +51,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       .select('*')
       .single();
 
-    if (createdProfile) setProfile(createdProfile);
+    if (createdProfile) {
+      profileRef.current = createdProfile;
+      setProfile(createdProfile);
+    }
   }, []);
 
   const handleSession = useCallback(async (session: any) => {
     const nextUser = session?.user ?? null;
+    const sameUser = userRef.current?.id === nextUser?.id;
+    userRef.current = nextUser;
     setUser(nextUser);
-    setProfile(null);
+    if (!nextUser) {
+      profileRef.current = null;
+      setProfile(null);
+    }
 
-    if (nextUser?.email_confirmed_at) {
+    if (nextUser?.email_confirmed_at && (!sameUser || !profileRef.current)) {
       await ensureProfile(nextUser);
     }
     setLoading(false);

@@ -6,6 +6,12 @@ import { supabase } from '../lib/supabase';
 import { uploadFile } from '../lib/storage';
 import { Profile, BlogPost, Review, ContactMessage, Product, SiteSettings } from '../types';
 
+const ADMIN_WORKSPACE_KEY = 'mells-fashion-admin-workspace-v1';
+const DEFAULT_BLOG_FORM = {
+  title: '', slug: '', excerpt: '', content: '', image_url: '', meta_title: '', meta_description: '',
+  category: 'General', tags: '', status: 'draft', scheduled_at: '', canonical_url: ''
+};
+
 export default function Admin() {
   const router = useRouter();
   const [activeTab, setActiveTab] = useState('dashboard');
@@ -30,6 +36,7 @@ export default function Admin() {
   const [isSidebarOpen, setIsSidebarOpen] = useState(false);
   const [productSaveMessage, setProductSaveMessage] = useState<{ type: 'success' | 'error'; text: string } | null>(null);
   const blogContentRef = useRef<HTMLTextAreaElement>(null);
+  const [workspaceRestored, setWorkspaceRestored] = useState(false);
 
   const searchOrderByNumber = async () => {
     const value = orderSearch.trim().toUpperCase();
@@ -124,20 +131,42 @@ export default function Admin() {
   // Handlers for Blog
   const [showBlogModal, setShowBlogModal] = useState(false);
   const [editingBlog, setEditingBlog] = useState<BlogPost | null>(null);
-  const [blogForm, setBlogForm] = useState({ 
-    title: '', 
-    slug: '',
-    excerpt: '', 
-    content: '', 
-    image_url: '',
-    meta_title: '',
-    meta_description: '',
-    category: 'General',
-    tags: '',
-    status: 'published',
-    scheduled_at: '',
-    canonical_url: ''
-  });
+  const [blogForm, setBlogForm] = useState(DEFAULT_BLOG_FORM);
+  const [blogDraftId, setBlogDraftId] = useState<string | null>(null);
+  const [blogSaveState, setBlogSaveState] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle');
+  const [blogSaveError, setBlogSaveError] = useState<string | null>(null);
+  const blogSaveInFlightRef = useRef(false);
+  const blogSaveQueuedRef = useRef(false);
+
+  useEffect(() => {
+    try {
+      const raw = window.localStorage.getItem(ADMIN_WORKSPACE_KEY);
+      if (raw) {
+        const saved = JSON.parse(raw) as Record<string, unknown>;
+        if (typeof saved.activeTab === 'string') setActiveTab(saved.activeTab);
+        if (typeof saved.orderFilter === 'string') setOrderFilter(saved.orderFilter as typeof orderFilter);
+        if (typeof saved.showBlogModal === 'boolean') setShowBlogModal(saved.showBlogModal);
+        if (saved.editingBlog && typeof saved.editingBlog === 'object') setEditingBlog(saved.editingBlog as BlogPost);
+        if (typeof saved.blogDraftId === 'string') setBlogDraftId(saved.blogDraftId);
+        if (saved.blogForm && typeof saved.blogForm === 'object') setBlogForm({ ...DEFAULT_BLOG_FORM, ...(saved.blogForm as Partial<typeof DEFAULT_BLOG_FORM>) });
+      }
+    } catch (error) {
+      console.warn('Unable to restore admin workspace:', error);
+    } finally {
+      setWorkspaceRestored(true);
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!workspaceRestored) return;
+    try {
+      window.localStorage.setItem(ADMIN_WORKSPACE_KEY, JSON.stringify({
+        activeTab, orderFilter, showBlogModal, editingBlog, blogDraftId, blogForm
+      }));
+    } catch (error) {
+      console.warn('Unable to persist admin workspace:', error);
+    }
+  }, [workspaceRestored, activeTab, orderFilter, showBlogModal, editingBlog, blogDraftId, blogForm]);
 
   const insertFormatting = (tag: string, endTag?: string) => {
     const textarea = blogContentRef.current;
@@ -168,39 +197,113 @@ export default function Admin() {
     }, 0);
   };
 
+  const getBlogDraftData = (form = blogForm) => ({
+    title: form.title,
+    slug: form.slug || form.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, ''),
+    excerpt: form.excerpt,
+    content: form.content,
+    image_url: form.image_url,
+    meta_title: form.meta_title,
+    meta_description: form.meta_description,
+    category: form.category,
+    tags: form.tags ? form.tags.split(',').map((tag: string) => tag.trim()).filter(Boolean) : [],
+    status: form.status,
+    scheduled_at: form.scheduled_at ? new Date(form.scheduled_at).toISOString() : null,
+    canonical_url: form.canonical_url || null,
+  });
+
+  const saveBlogDraft = async (): Promise<boolean> => {
+    if (!blogForm.title.trim()) return false;
+    if (blogSaveInFlightRef.current) {
+      blogSaveQueuedRef.current = true;
+      return false;
+    }
+    blogSaveInFlightRef.current = true;
+    setBlogSaveState('saving');
+    setBlogSaveError(null);
+    try {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) throw new Error('Your admin session has expired. Please sign in again.');
+      const draftData = getBlogDraftData();
+      const draftTimestamp = new Date().toISOString();
+      if (editingBlog?.id) {
+        const { error } = await supabase.from('blog_posts').update({
+          draft_data: draftData,
+          draft_updated_at: draftTimestamp,
+        }).eq('id', editingBlog.id);
+        if (error) throw error;
+        setBlogDraftId(editingBlog.id);
+      } else if (blogDraftId) {
+        const { error } = await supabase.from('blog_posts').update({ ...draftData, status: 'draft' }).eq('id', blogDraftId);
+        if (error) throw error;
+      } else {
+        const { data, error } = await supabase.from('blog_posts').insert([{
+          ...draftData,
+          status: 'draft',
+          author_id: user.id,
+          author_name: 'Mel\'s Fashion Admin',
+          draft_data: null,
+          draft_updated_at: null,
+        }]).select('*').single();
+        if (error) throw error;
+        setBlogDraftId(data.id);
+        setEditingBlog(data as BlogPost);
+      }
+      setBlogSaveState('saved');
+      return true;
+    } catch (error: any) {
+      setBlogSaveState('error');
+      setBlogSaveError(error.message || 'Unable to save this draft. Your changes remain in this browser until you retry.');
+      console.error('Blog autosave error:', error);
+      return false;
+    } finally {
+      blogSaveInFlightRef.current = false;
+      if (blogSaveQueuedRef.current) {
+        blogSaveQueuedRef.current = false;
+        window.setTimeout(() => { void saveBlogDraft(); }, 0);
+      }
+    }
+  };
+
+  useEffect(() => {
+    if (!showBlogModal || !blogForm.title.trim()) return;
+    const timer = window.setTimeout(() => { void saveBlogDraft(); }, 900);
+    return () => window.clearTimeout(timer);
+  }, [showBlogModal, blogForm]);
+
+  useEffect(() => {
+    const flushDraft = () => {
+      if (document.visibilityState === 'hidden' && showBlogModal && blogForm.title.trim()) void saveBlogDraft();
+    };
+    document.addEventListener('visibilitychange', flushDraft);
+    return () => document.removeEventListener('visibilitychange', flushDraft);
+  }, [showBlogModal, blogForm]);
+
   const handleOpenBlogModal = (post?: any) => {
+    setBlogSaveState('idle');
+    setBlogSaveError(null);
     if (post) {
       setEditingBlog(post);
+      setBlogDraftId(post.id);
+      const draft = post.draft_data && typeof post.draft_data === 'object' ? post.draft_data : {};
       setBlogForm({
-        title: post.title || '',
-        slug: post.slug || '',
-        excerpt: post.excerpt || '',
-        content: post.content || '',
-        image_url: post.image_url || '',
-        meta_title: post.meta_title || '',
-        meta_description: post.meta_description || '',
-        category: post.category || 'General',
-        tags: Array.isArray(post.tags) ? post.tags.join(', ') : (post.tags || ''),
-        status: post.status || 'published',
-        scheduled_at: post.scheduled_at ? new Date(post.scheduled_at).toISOString().slice(0, 16) : '',
-        canonical_url: post.canonical_url || ''
+        title: String(draft.title ?? post.title ?? ''),
+        slug: String(draft.slug ?? post.slug ?? ''),
+        excerpt: String(draft.excerpt ?? post.excerpt ?? ''),
+        content: String(draft.content ?? post.content ?? ''),
+        image_url: String(draft.image_url ?? post.image_url ?? ''),
+        meta_title: String(draft.meta_title ?? post.meta_title ?? ''),
+        meta_description: String(draft.meta_description ?? post.meta_description ?? ''),
+        category: String(draft.category ?? post.category ?? 'General'),
+        tags: Array.isArray(draft.tags) ? draft.tags.join(', ') : (Array.isArray(post.tags) ? post.tags.join(', ') : (post.tags || '')),
+        status: String(draft.status ?? post.status ?? 'draft'),
+        scheduled_at: draft.scheduled_at ? new Date(String(draft.scheduled_at)).toISOString().slice(0, 16) : (post.scheduled_at ? new Date(post.scheduled_at).toISOString().slice(0, 16) : ''),
+        canonical_url: String(draft.canonical_url ?? post.canonical_url ?? '')
       });
     } else {
       setEditingBlog(null);
-      setBlogForm({
-        title: '',
-        slug: '',
-        excerpt: '',
-        content: '',
-        image_url: '',
-        meta_title: '',
-        meta_description: '',
-        category: 'General',
-        tags: '',
-        status: 'published',
-        scheduled_at: '',
-        canonical_url: ''
-      });
+      setBlogDraftId(null);
+      setBlogForm(DEFAULT_BLOG_FORM);
     }
     setShowBlogModal(true);
   };
@@ -209,45 +312,35 @@ export default function Admin() {
     e.preventDefault();
     setActionLoading('save-blog');
     const { data: { user } } = await supabase.auth.getUser();
-    
     if (user) {
       try {
-        const slug = blogForm.slug || blogForm.title.toLowerCase().replace(/ /g, '-').replace(/[^\w-]+/g, '');
-        const tagsArray = blogForm.tags ? blogForm.tags.split(',').map((t: string) => t.trim()).filter(Boolean) : [];
-        const data = { 
-          title: blogForm.title,
-          slug,
-          excerpt: blogForm.excerpt,
-          content: blogForm.content,
-          image_url: blogForm.image_url,
-          meta_title: blogForm.meta_title,
-          meta_description: blogForm.meta_description,
-          category: blogForm.category,
-          tags: tagsArray,
-          status: blogForm.status,
-          scheduled_at: blogForm.scheduled_at ? new Date(blogForm.scheduled_at).toISOString() : null,
-          canonical_url: blogForm.canonical_url || null,
-          author_id: user.id,
-          author_name: 'Mel\'s Fashion Admin'
-        };
-
-        const { error } = editingBlog
-          ? await supabase.from('blog_posts').update(data).eq('id', editingBlog.id)
-          : await supabase.from('blog_posts').insert([data]);
-        
+        const data = { ...getBlogDraftData(), status: 'published' as const, author_id: user.id, author_name: 'Mel\'s Fashion Admin', draft_data: null, draft_updated_at: null };
+        const { data: savedPost, error } = editingBlog
+          ? await supabase.from('blog_posts').update(data).eq('id', editingBlog.id).select('*').single()
+          : await supabase.from('blog_posts').insert([data]).select('*').single();
         if (error) throw error;
-        
-        alert(editingBlog ? 'Post updated successfully!' : 'Post published successfully!');
+        setEditingBlog(savedPost as BlogPost);
+        setBlogDraftId(savedPost.id);
+        setBlogSaveState('saved');
+        alert('Post published successfully!');
         setShowBlogModal(false);
         fetchData();
       } catch (err: any) {
+        setBlogSaveState('error');
+        setBlogSaveError(err.message || 'Unable to publish this post.');
         alert('Error: ' + (err.message || 'Unknown error'));
-        console.error('Blog save error:', err);
+        console.error('Blog publish error:', err);
       }
     } else {
-      alert('You must be logged in as an admin.');
+      setBlogSaveState('error');
+      setBlogSaveError('You must be logged in as an admin.');
     }
     setActionLoading(null);
+  };
+
+  const handleSaveBlogDraft = async () => {
+    const saved = await saveBlogDraft();
+    if (saved) alert('Draft saved successfully. It remains unpublished.');
   };
 
   const handleDeletePost = async (postId: string) => {
@@ -981,7 +1074,13 @@ export default function Admin() {
             {showBlogModal ? (
               <div className="bg-white border border-stone-200 shadow-sm rounded-2xl overflow-hidden">
                 <div className="flex items-center justify-between px-8 py-6 border-b border-stone-100 bg-stone-50/50">
-                  <h3 className="text-xl font-serif font-bold text-stone-900">{editingProduct ? 'Update Journal' : 'Write New Story'}</h3>
+                  <div>
+                    <h3 className="text-xl font-serif font-bold text-stone-900">{editingBlog ? 'Update Journal' : 'Write New Story'}</h3>
+                    <p className="mt-1 text-[10px] font-bold uppercase tracking-widest text-stone-400" role="status">
+                      {blogSaveState === 'saving' ? 'Saving…' : blogSaveState === 'saved' ? 'All changes saved' : blogSaveState === 'error' ? 'Save failed — your changes are still open' : 'Draft workspace'}
+                    </p>
+                    {blogSaveError && <p className="mt-1 text-xs text-red-700" role="alert">{blogSaveError}</p>}
+                  </div>
                   <button onClick={() => setShowBlogModal(false)} className="text-stone-400 hover:text-stone-600">
                     <X className="w-5 h-5" />
                   </button>
@@ -1192,8 +1291,9 @@ export default function Admin() {
 
                       <div className="pt-6 border-t border-stone-200 flex flex-col gap-3">
                         <button type="submit" disabled={!!actionLoading} className="w-full py-4 bg-stone-950 text-white rounded-xl font-bold uppercase tracking-widest text-[10px] shadow-lg hover:shadow-2xl transition-all flex items-center justify-center gap-2">
-                          {actionLoading === 'save-blog' ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : (editingBlog ? 'Update Story' : 'Publish Story')}
+                          {actionLoading === 'save-blog' ? <Loader2 className="w-4 h-4 animate-spin text-white" /> : 'Publish Story'}
                         </button>
+                        <button type="button" onClick={() => void handleSaveBlogDraft()} disabled={!!actionLoading} className="w-full py-3 border border-stone-300 text-stone-700 rounded-xl font-bold uppercase tracking-widest text-[10px] hover:border-stone-900 transition-all">Save Draft</button>
                         <button type="button" onClick={() => setShowBlogModal(false)} className="w-full py-3 text-stone-400 font-bold uppercase tracking-widest text-[10px] hover:text-stone-900 transition-colors">
                           Cancel
                         </button>
@@ -1247,8 +1347,8 @@ export default function Admin() {
                             <td className="px-8 py-4 font-serif font-medium text-stone-900">{post.title}</td>
                             <td className="px-8 py-4 font-mono text-xs text-stone-400">/{post.slug}</td>
                             <td className="px-8 py-4">
-                               <span className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest bg-emerald-100 text-emerald-700">
-                                  <div className="w-1 h-1 rounded-lg bg-emerald-500" /> Published
+                               <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[10px] font-bold uppercase tracking-widest ${post.status === 'published' ? 'bg-emerald-100 text-emerald-700' : post.status === 'scheduled' ? 'bg-amber-100 text-amber-700' : 'bg-stone-100 text-stone-600'}`}>
+                                  <div className={`w-1 h-1 rounded-lg ${post.status === 'published' ? 'bg-emerald-500' : post.status === 'scheduled' ? 'bg-amber-500' : 'bg-stone-500'}`} /> {post.status || 'draft'}
                                </span>
                             </td>
                             <td className="px-8 py-4">

@@ -49,11 +49,12 @@ export async function generateMetadata(
   let article: KnowledgeHubArticle | null = FALLBACK_MAP[slug] || null;
 
   try {
-    const { data } = await supabase
-      .from('blog_posts')
-      .select('title, excerpt, image_url, category, created_at, author_name, slug')
-      .eq('slug', slug)
-      .single();
+      const { data } = await supabase
+        .from('blog_posts')
+        .select('title, excerpt, image_url, category, created_at, author_name, slug')
+        .eq('slug', slug)
+        .eq('status', 'published')
+        .single();
     if (data) {
       article = {
         id: data.slug,
@@ -97,6 +98,7 @@ export default async function Page({ params }: Props) {
       .from('blog_posts')
       .select('*')
       .eq('slug', slug)
+      .eq('status', 'published')
       .single();
     if (data) {
       article = {
