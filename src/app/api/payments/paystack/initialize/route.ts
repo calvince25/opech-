@@ -47,7 +47,7 @@ export async function POST(req: Request) {
     for (const [key, quantity] of quantities) {
       const [id, variantId] = key.split(':');
       const product = productMap.get(id)!;
-      const variant = variantId !== 'base' ? (product.variants || []).find((entry: any) => entry.id === variantId) : null;
+      const variant = variantId !== 'base' ? (product.variants || []).find((entry: any) => String(entry.id).toLowerCase() === variantId.toLowerCase()) : null;
       const stockQuantity = variant ? variant.stock_quantity : product.stock_quantity;
       const reservedQuantity = variant ? (variant.reserved_quantity || 0) : (product.reserved_quantity || 0);
       if (variantId !== 'base' && !variant) return NextResponse.json({ message: `${product.name} colour is no longer available.` }, { status: 409 });
@@ -55,7 +55,7 @@ export async function POST(req: Request) {
         return NextResponse.json({ message: `${product.name} has only ${Math.max(0, stockQuantity - reservedQuantity)} available.` }, { status: 409 });
       }
     }
-    const verifiedItems = [...quantities].map(([key, quantity]) => { const [id, variant_id] = key.split(':'); const product = productMap.get(id)!; const variant = variant_id !== 'base' ? (product.variants || []).find((entry: any) => entry.id === variant_id) : null; return { id, variant_id: variant_id === 'base' ? undefined : variant_id, quantity, name: product.name, colour: variant?.name, selectedColor: variant?.name, price: Number(product.price), image_url: variant?.image_url || product.image_url, category: product.category }; });
+    const verifiedItems = [...quantities].map(([key, quantity]) => { const [id, requestedVariantId] = key.split(':'); const product = productMap.get(id)!; const variant = requestedVariantId !== 'base' ? (product.variants || []).find((entry: any) => String(entry.id).toLowerCase() === requestedVariantId.toLowerCase()) : null; return { id, variant_id: requestedVariantId === 'base' ? undefined : String(variant!.id), quantity, name: product.name, colour: variant?.name, selectedColor: variant?.name, price: Number(product.price), image_url: variant?.image_url || product.image_url, category: product.category }; });
     const amountKes = verifiedItems.reduce((sum, item) => sum + item.price * item.quantity, 0);
     const paymentReference = createPaymentReference();
 
@@ -83,7 +83,7 @@ export async function POST(req: Request) {
       if (inventorySetupError(reservationError)) {
         return NextResponse.json({ message: 'Checkout inventory is not configured. Please apply inventory_migration.sql to the production Supabase project.' }, { status: 503 });
       }
-      return NextResponse.json({ message: reservationError.message.includes('OUT_OF_STOCK') ? 'One or more items are no longer available.' : 'Unable to reserve your items. Please try again.' }, { status: 409 });
+      return NextResponse.json({ message: reservationError.message.includes('OUT_OF_STOCK') ? 'One or more items are no longer available.' : /variant is no longer available/i.test(reservationError.message) ? 'A selected colour is no longer available. Please refresh your cart and choose an available colour.' : 'Unable to reserve your items. Please try again.' }, { status: 409 });
     }
 
     const paystackResponse = await fetch('https://api.paystack.co/transaction/initialize', {
