@@ -242,14 +242,14 @@ export default function Admin() {
 
   const handleOpenProductModal = (product?: Product) => {
     setProductSaveMessage(null);
+    setImagePreview(null);
+    setSelectedFile(null);
     if (product) {
       setEditingProduct(product);
       setProductForm(product);
     } else {
       setEditingProduct(null);
       setProductForm({ name: '', tagline: '', description: '', long_description: '', price: 0, stock_quantity: 0, category: 'Clutches' as any, image_url: '', gallery: [], features: [] });
-      setImagePreview(null);
-      setSelectedFile(null);
     }
     setShowProductModal(true);
   };
@@ -305,9 +305,6 @@ export default function Admin() {
       if (productForm.stock_quantity != null && (!Number.isInteger(Number(productForm.stock_quantity)) || Number(productForm.stock_quantity) < 0)) {
         throw new Error('Stock quantity must be a nonnegative whole number.');
       }
-      if (editingProduct && productForm.stock_quantity != null && Number(productForm.stock_quantity) < Number(editingProduct.reserved_quantity || 0)) {
-        throw new Error(`Stock cannot be lower than the ${editingProduct.reserved_quantity} units currently reserved.`);
-      }
 
       if (editingProduct) {
         const { data: { session } } = await supabase.auth.getSession();
@@ -341,11 +338,25 @@ export default function Admin() {
   };
 
   const handleDeleteProduct = async (productId: string) => {
-    if (!confirm('Are you sure you want to delete this product?')) return;
+    if (!confirm('Permanently delete this product? Closed reservation records for this product will also be removed. Order and payment records will remain. Products with active reservations cannot be deleted.')) return;
     setActionLoading(productId);
-    const { error } = await supabase.from('products').delete().eq('id', productId);
-    if (!error) setProducts(products.filter(p => p.id !== productId));
-    setActionLoading(null);
+    setProductSaveMessage(null);
+    try {
+      const { data: { session } } = await supabase.auth.getSession();
+      if (!session?.access_token) throw new Error('Your admin session has expired. Please sign in again.');
+      const response = await fetch(`/api/admin/products/${productId}`, {
+        method: 'DELETE',
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
+      const result = await response.json();
+      if (!response.ok || !result.deleted) throw new Error(result.message || 'Unable to delete product.');
+      setProducts((current) => current.filter((product) => product.id !== productId));
+      setProductSaveMessage({ type: 'success', text: 'Product permanently deleted. Order and payment records were retained.' });
+    } catch (error) {
+      setProductSaveMessage({ type: 'error', text: `Error deleting product: ${error instanceof Error ? error.message : 'Unknown error'}` });
+    } finally {
+      setActionLoading(null);
+    }
   };
 
   // Handlers for Settings
@@ -912,8 +923,10 @@ export default function Admin() {
                           <td className={`px-6 py-4 font-bold ${product.stock_quantity === 0 ? 'text-red-600' : 'text-stone-700'}`}>{product.stock_quantity == null ? 'Not initialized' : `${product.stock_quantity - (product.reserved_quantity || 0)} available`}</td>
                           <td className="px-6 py-4">
                             <div className="flex items-center gap-3">
-                              <button onClick={() => handleOpenProductModal(product)} className="text-stone-400 hover:text-stone-600"><Edit2 className="w-4 h-4" /></button>
-                              <button onClick={() => handleDeleteProduct(product.id)} className="text-red-400 hover:text-red-600"><Trash2 className="w-4 h-4" /></button>
+                              <button onClick={() => handleOpenProductModal(product)} className="text-stone-400 hover:text-stone-600" title="Edit Product"><Edit2 className="w-4 h-4" /></button>
+                              <button onClick={() => handleDeleteProduct(product.id)} disabled={actionLoading === product.id} className="text-red-400 hover:text-red-600 disabled:opacity-50" title="Permanently Delete Product">
+                                {actionLoading === product.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Trash2 className="w-4 h-4" />}
+                              </button>
                             </div>
                           </td>
                         </tr>
